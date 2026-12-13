@@ -8,10 +8,10 @@ public final class CompatibilityPolicy {
         Validation.requireNonNull(vehicle, "vehicle");
         Validation.requireNonNull(space, "space");
         switch (vehicle) {
-            case STANDARD: return space == SpaceType.STANDARD || space == SpaceType.ACCESSIBLE;
-            case MOTORCYCLE: return space == SpaceType.MOTORCYCLE || space == SpaceType.STANDARD;
-            case EV: return space == SpaceType.EV;
-            case ACCESSIBLE: return space == SpaceType.ACCESSIBLE;
+            case CAR: return space == SpaceType.CAR;
+            case MOTORCYCLE: return space == SpaceType.MOTORCYCLE;
+            case SUV_VAN: return space == SpaceType.SUV_VAN;
+            case TRUCK_BUS: return space == SpaceType.TRUCK_BUS;
             default: return false;
         }
     }

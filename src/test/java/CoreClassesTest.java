@@ -41,30 +41,30 @@ public final class CoreClassesTest {
     }
 
     private static void testCompatibilityPolicy() {
-        check(CompatibilityPolicy.isCompatible(VehicleType.STANDARD, SpaceType.STANDARD),
-            "standard vehicle uses standard space");
-        check(CompatibilityPolicy.isCompatible(VehicleType.STANDARD, SpaceType.ACCESSIBLE),
-            "standard vehicle may use accessible space");
-        check(!CompatibilityPolicy.isCompatible(VehicleType.EV, SpaceType.STANDARD),
-            "EV cannot use standard space");
+        check(CompatibilityPolicy.isCompatible(VehicleType.CAR, SpaceType.CAR),
+            "car uses car space");
+        check(!CompatibilityPolicy.isCompatible(VehicleType.CAR, SpaceType.TRUCK_BUS),
+            "car cannot use truck or bus space");
+        check(!CompatibilityPolicy.isCompatible(VehicleType.SUV_VAN, SpaceType.CAR),
+            "SUV/Van cannot use car space");
         expectThrows(IllegalArgumentException.class,
-            () -> CompatibilityPolicy.isCompatible(null, SpaceType.STANDARD));
+            () -> CompatibilityPolicy.isCompatible(null, SpaceType.CAR));
     }
 
     private static void testVehicle() {
-        Vehicle vehicle = new Vehicle("ABC-123", VehicleType.STANDARD);
+        Vehicle vehicle = new Vehicle("ABC-123", VehicleType.CAR);
         check("ABC-123".equals(vehicle.getPlate()), "vehicle plate is stored");
-        check(vehicle.isCompatible(new ParkingSpace("S-1", "L1", SpaceType.STANDARD)),
+        check(vehicle.isCompatible(new ParkingSpace("S-1", "L1", SpaceType.CAR)),
             "vehicle reports compatible space");
         check(!vehicle.isCompatible(null), "null space is incompatible");
         expectThrows(IllegalArgumentException.class,
-            () -> new Vehicle(" ", VehicleType.STANDARD));
+            () -> new Vehicle(" ", VehicleType.CAR));
         expectThrows(IllegalArgumentException.class,
             () -> new Vehicle("ABC-123", null));
     }
 
     private static void testParkingSpace() {
-        ParkingSpace space = new ParkingSpace("S-1", "L1", SpaceType.STANDARD);
+        ParkingSpace space = new ParkingSpace("S-1", "L1", SpaceType.CAR);
         check(space.getStatus() == SpaceStatus.AVAILABLE, "new space is available");
         space.reserve();
         check(space.getStatus() == SpaceStatus.RESERVED, "reserve changes space status");
@@ -74,31 +74,31 @@ public final class CoreClassesTest {
         space.setOutOfService();
         expectThrows(IllegalStateException.class, space::release);
         expectThrows(IllegalArgumentException.class,
-            () -> new ParkingSpace("S-2", "L1", SpaceType.STANDARD, null));
+            () -> new ParkingSpace("S-2", "L1", SpaceType.CAR, null));
     }
 
     private static void testParkingLot() {
-        ParkingSpace standard = new ParkingSpace("S-1", "L1", SpaceType.STANDARD);
+        ParkingSpace standard = new ParkingSpace("S-1", "L1", SpaceType.CAR);
         ParkingLot lot = new ParkingLot("Main", Arrays.asList(standard));
         check(lot.getCapacity() == 1, "lot capacity is number of spaces");
-        check(lot.availableSpaces(VehicleType.STANDARD).size() == 1,
+        check(lot.availableSpaces(VehicleType.CAR).size() == 1,
             "lot finds compatible available space");
-        check(lot.assignSpace(new Vehicle("ABC-123", VehicleType.STANDARD)) == standard,
+        check(lot.assignSpace(new Vehicle("ABC-123", VehicleType.CAR)) == standard,
             "lot assigns compatible space");
         check(lot.getOccupiedCount() == 0, "reserved space is not counted as occupied");
         expectThrows(IllegalArgumentException.class,
             () -> new ParkingLot("Empty", List.of()));
         expectThrows(IllegalArgumentException.class,
             () -> new ParkingLot("Duplicate", Arrays.asList(
-                new ParkingSpace("D-1", "L1", SpaceType.STANDARD),
-                new ParkingSpace("D-1", "L2", SpaceType.EV))));
+                new ParkingSpace("D-1", "L1", SpaceType.CAR),
+                new ParkingSpace("D-1", "L2", SpaceType.SUV_VAN))));
     }
 
     private static void testParkingServiceAndSession() {
-        ParkingSpace space = new ParkingSpace("S-1", "L1", SpaceType.STANDARD);
+        ParkingSpace space = new ParkingSpace("S-1", "L1", SpaceType.CAR);
         ParkingLot lot = new ParkingLot("Main", List.of(space));
         ParkingService service = new ParkingService(lot, 24);
-        ParkingSession session = service.startSession(new Vehicle("ABC-123", VehicleType.STANDARD));
+        ParkingSession session = service.startSession(new Vehicle("ABC-123", VehicleType.CAR));
         check(session.getStatus() == SessionStatus.ACTIVE, "started session is active");
         check(space.getStatus() == SpaceStatus.OCCUPIED, "starting session occupies space");
         check(!session.duration().isNegative(), "session duration is non-negative");
@@ -109,12 +109,12 @@ public final class CoreClassesTest {
         expectThrows(IllegalArgumentException.class,
             () -> new ParkingService(lot, 0));
         expectThrows(IllegalArgumentException.class,
-            () -> service.startSession(new Vehicle("EV-1", VehicleType.EV), space));
+            () -> service.startSession(new Vehicle("EV-1", VehicleType.SUV_VAN), space));
     }
 
     private static void testDriver() {
         Driver driver = new Driver("D-1", "Ari", "ari@example.test");
-        Vehicle vehicle = new Vehicle("ABC-123", VehicleType.STANDARD);
+        Vehicle vehicle = new Vehicle("ABC-123", VehicleType.CAR);
         check("D-1".equals(driver.getId()), "driver inherits user identity");
         driver.addVehicle(vehicle);
         check(driver.getVehicles().size() == 1, "driver registers a vehicle");
@@ -127,7 +127,7 @@ public final class CoreClassesTest {
     private static void testAdministratorAndIncident() {
         Administrator admin = new Administrator("A-1", "Sam", "sam@example.test", "Manager");
         check("Manager".equals(admin.getRole()), "administrator role is stored");
-        ParkingSpace space = new ParkingSpace("S-1", "L1", SpaceType.STANDARD);
+        ParkingSpace space = new ParkingSpace("S-1", "L1", SpaceType.CAR);
         admin.updateSpace(space, SpaceStatus.OUT_OF_SERVICE);
         check(space.getStatus() == SpaceStatus.OUT_OF_SERVICE, "administrator updates a space");
 
@@ -145,13 +145,13 @@ public final class CoreClassesTest {
 
     private static void testAttendant() {
         ParkingLot lot = new ParkingLot("Main", List.of(
-            new ParkingSpace("S-1", "L1", SpaceType.STANDARD)));
+            new ParkingSpace("S-1", "L1", SpaceType.CAR)));
         ParkingService service = new ParkingService(lot, 24);
         Attendant attendant = new Attendant("AT-1", "Lee", "lee@example.test", service);
-        ParkingSession session = attendant.recordEntry(new Vehicle("ABC-123", VehicleType.STANDARD));
+        ParkingSession session = attendant.recordEntry(new Vehicle("ABC-123", VehicleType.CAR));
         check(attendant.getAssignedSessions().contains(session), "attendant records entry");
         expectThrows(IllegalStateException.class,
-            () -> attendant.recordEntry(new Vehicle("ABC-123", VehicleType.STANDARD)));
+            () -> attendant.recordEntry(new Vehicle("ABC-123", VehicleType.CAR)));
         attendant.recordExit(session);
         check(attendant.getAssignedSessions().isEmpty(), "attendant records exit");
         expectThrows(IllegalArgumentException.class, () -> attendant.recordExit(session));
@@ -159,10 +159,10 @@ public final class CoreClassesTest {
 
     private static void testReservationAndService() {
         Driver driver = new Driver("D-1", "Ari", "ari@example.test");
-        Vehicle vehicle = new Vehicle("ABC-123", VehicleType.STANDARD);
+        Vehicle vehicle = new Vehicle("ABC-123", VehicleType.CAR);
         driver.addVehicle(vehicle);
         ParkingLot lot = new ParkingLot("Main", List.of(
-            new ParkingSpace("S-1", "L1", SpaceType.STANDARD)));
+            new ParkingSpace("S-1", "L1", SpaceType.CAR)));
         ReservationService service = new ReservationService(lot, Duration.ofHours(1));
         Reservation reservation = service.reserve(driver, vehicle);
         check(reservation.getStatus() == ReservationStatus.RESERVED,
@@ -182,13 +182,13 @@ public final class CoreClassesTest {
     }
 
     private static void testRate() {
-        Rate rate = new Rate(VehicleType.STANDARD, BigDecimal.valueOf(50));
+        Rate rate = new Rate(VehicleType.CAR, BigDecimal.valueOf(50));
         check(rate.calculate(Duration.ZERO).compareTo(BigDecimal.valueOf(50)) == 0,
             "zero duration charges one hour");
         check(rate.calculate(Duration.ofSeconds(3601)).compareTo(BigDecimal.valueOf(100)) == 0,
             "partial hour rounds up");
         expectThrows(IllegalArgumentException.class,
-            () -> new Rate(VehicleType.STANDARD, BigDecimal.valueOf(-1)));
+            () -> new Rate(VehicleType.CAR, BigDecimal.valueOf(-1)));
         expectThrows(IllegalArgumentException.class,
             () -> rate.calculate(Duration.ofSeconds(-1)));
     }
@@ -206,11 +206,11 @@ public final class CoreClassesTest {
             () -> new Payment("P-2", BigDecimal.valueOf(-1), PaymentMethod.CASH));
 
         ParkingLot lot = new ParkingLot("Main", List.of(
-            new ParkingSpace("S-1", "L1", SpaceType.STANDARD)));
+            new ParkingSpace("S-1", "L1", SpaceType.CAR)));
         ParkingService parking = new ParkingService(lot, 24);
-        ParkingSession session = parking.startSession(new Vehicle("XYZ-9", VehicleType.STANDARD));
+        ParkingSession session = parking.startSession(new Vehicle("XYZ-9", VehicleType.CAR));
         PaymentService payments = new PaymentService("Demo", Map.of(
-            VehicleType.STANDARD, new Rate(VehicleType.STANDARD, BigDecimal.valueOf(50))));
+            VehicleType.CAR, new Rate(VehicleType.CAR, BigDecimal.valueOf(50))));
         expectThrows(IllegalStateException.class,
             () -> payments.process(session, PaymentMethod.CASH));
         parking.endSession(session);

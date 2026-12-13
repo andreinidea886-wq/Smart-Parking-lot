@@ -3,14 +3,16 @@
   const levels = ['Level 1', 'Level 2', 'Level 3'];
   const makeDefaultSpaces = () => {
   const spaces = [];
-  ['1A','1B','1C','1D','1E','1F','1G','1H','2A','2B','2C','2D','2E','2F','2G','2H','3A','3B','3C','3D','3E','3F','3G','3H'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/8)],type:i%8===2?'EV':i%8===5?'Accessible':i%5===3?'Motorcycle':'Standard',status:'Available'}));
-  ['1J','1K','1L','1M','1N','1P','1Q','1R','2J','2K','2L','2M','2N','2P','2Q','2R','3J','3K','3L','3M','3N','3P','3Q','3R'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/8)],type:i%8===2?'EV':i%8===5?'Accessible':i%5===3?'Motorcycle':'Standard',status:'Occupied'}));
-  ['1S','1T','2S','2T','3S'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/2)],type:'Standard',status:'Reserved'}));
-  ['2U','3U','3V'].forEach(id=>spaces.push({id,level:id[0]==='2'?'Level 2':'Level 3',type:'Standard',status:'Out of service'}));
+  ['1A','1B','1C','1D','1E','1F','1G','1H','2A','2B','2C','2D','2E','2F','2G','2H','3A','3B','3C','3D','3E','3F','3G','3H'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/8)],type:['Car','Motorcycle','SUV / Van','Truck / Bus'][i%4],status:'Available'}));
+  ['1J','1K','1L','1M','1N','1P','1Q','1R','2J','2K','2L','2M','2N','2P','2Q','2R','3J','3K','3L','3M','3N','3P','3Q','3R'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/8)],type:['Car','Motorcycle','SUV / Van','Truck / Bus'][i%4],status:'Occupied'}));
+  ['1S','1T','2S','2T','3S'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/2)],type:['Car','SUV / Van','Truck / Bus'][i%3],status:'Reserved'}));
+  ['2U','3U','3V'].forEach((id,i)=>spaces.push({id,level:id[0]==='2'?'Level 2':'Level 3',type:['Car','SUV / Van','Truck / Bus'][i%3],status:'Out of service'}));
   return spaces;
   };
   const readState = () => { try { return JSON.parse(localStorage.getItem('parkside-state') || 'null') || {}; } catch { return {}; } };
   let state = readState();
+  state.spaces?.forEach(space => { if (space.type === 'Standard') space.type = 'Car'; else if (space.type === 'EV') space.type = 'SUV / Van'; else if (space.type === 'Accessible') space.type = 'Truck / Bus'; });
+  [...(state.sessions || []), ...(state.reservations || [])].forEach(record => { if (record.vehicle === 'EV') record.vehicle = 'SUV / Van'; else if (record.vehicle === 'Accessible') record.vehicle = 'Truck / Bus'; });
   state.spaces ||= makeDefaultSpaces();
   state.reservations ||= [];
   state.sessions ||= [];
@@ -26,37 +28,50 @@
     });
   }
   normalizeCurrencyRecords(state);
-  const defaultSettings={rates:{standard:2.5,motorcycle:1.25,ev:3.5},maxSessionHours:8,reservationGraceMinutes:30,reservationsEnabled:true,expiryReminders:true};
-  state.settings={...defaultSettings,...state.settings,rates:{...defaultSettings.rates,...(state.settings?.rates||{})}};
+  const defaultSettings={rates:{car:2.5,motorcycle:1.25,suvVan:3.5,truckBus:4.5},overtimeMinuteRate:0.05,overtimeGraceMinutes:5,maxSessionHours:8,reservationGraceMinutes:30,reservationsEnabled:true,expiryReminders:true};
+  const savedRates=state.settings?.rates||{}; state.settings={...defaultSettings,...state.settings,rates:{car:savedRates.car??savedRates.standard??2.5,motorcycle:savedRates.motorcycle??1.25,suvVan:savedRates.suvVan??savedRates.ev??3.5,truckBus:savedRates.truckBus??4.5}};
+  state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&!reservation.expiresAt){let arrivalAt=new Date(reservation.arrivalAt||reservation.createdAt||(reservation.arrival&&reservation.arrival!=='Now'?new Date(new Date().toDateString()+' '+reservation.arrival):Date.now()));if(Number.isNaN(arrivalAt.getTime()))arrivalAt=new Date();reservation.arrivalAt=arrivalAt.toISOString();reservation.expiresAt=new Date(arrivalAt.getTime()+Number(state.settings.reservationGraceMinutes??30)*60000).toISOString();}});
   let levelFilter = 'All';
   let chosenVehicle = $('#vehicleType').value;
   let pendingSpace = null;
   let checkoutSpace = null;
+  let paymentReservationReference = null;
   let paymentFailed = false;
 
-  const isCompatible = (space, vehicle) => vehicle === 'EV' ? space.type === 'EV'
-  : vehicle === 'Accessible' ? space.type === 'Accessible'
-  : vehicle === 'Motorcycle' ? ['Motorcycle','Standard'].includes(space.type)
-  : ['Standard','Accessible'].includes(space.type);
+  const isCompatible = (space, vehicle) => space.type === vehicle;
   const availableCount = () => state.spaces.filter(space => space.status === 'Available').length;
-  const rateFor = vehicle => vehicle === 'Motorcycle' ? Number(state.settings.rates.motorcycle) : vehicle === 'EV' ? Number(state.settings.rates.ev) : Number(state.settings.rates.standard);
+  const rateFor = vehicle => Number(state.settings.rates[{'Car':'car','Motorcycle':'motorcycle','SUV / Van':'suvVan','Truck / Bus':'truckBus'}[vehicle]]);
+  const prepaidHoursFor = reservation => {
+  if(reservation.endAt&&reservation.arrivalAt){const hours=(new Date(reservation.endAt)-new Date(reservation.arrivalAt))/3600000;return Math.max(1,Math.ceil(hours));}
+  return reservation.duration==='All day'?Number(state.settings.maxSessionHours):Math.max(1,Number.parseInt(reservation.duration,10)||1);
+  };
+  const prepaidAmountFor = reservation => prepaidHoursFor(reservation)*rateFor(reservation.vehicle);
+  const arrivalOffset = choice => {const minutes=choice.match(/^In (\d+) minutes?$/);if(minutes)return Number(minutes[1])*60000;if(choice==='In 1 hour')return 60*60000;if(choice==='In 2 hours')return 120*60000;return 0;};
   const fmtMoney = amount => '₱' + amount.toFixed(2);
   const elapsedMs = session => Math.max(0, Date.now() - new Date(session.startedAt || Date.now()).getTime());
   const elapsedLabel = ms => { const mins=Math.floor(ms/60000),hours=Math.floor(mins/60);return hours?`${hours}h ${mins%60}m`:`${mins}m`; };
-  const feeFor = session => Math.max(1, Math.ceil(elapsedMs(session)/3600000)) * rateFor(session.vehicle);
+  const reservationForSession = session => state.reservations.find(item=>item.reference===session.reservationReference);
+  const reservedOvertimeMinutes = (reservation,now=Date.now()) => reservation?.endAt?Math.max(0,Math.ceil((now-(new Date(reservation.endAt).getTime()+Math.max(0,Number(state.settings.overtimeGraceMinutes)||0)*60000))/60000)):0;
+  const overtimeChargeFor = (reservation,minutes) => Math.round(Math.max(0,Number(state.settings.overtimeMinuteRate)||0)*minutes*100)/100;
+  const feeFor = session => {
+  const reservation=reservationForSession(session);
+  if(reservation?.endAt){const reservedPrice=Number(String(reservation.paidAmount||'0').replace(/[^\d.-]/g,''));return reservedPrice+overtimeChargeFor(reservation,reservedOvertimeMinutes(reservation));}
+  const hours=Math.max(1,Math.ceil(elapsedMs(session)/3600000)),limit=Math.max(1,Number(state.settings.maxSessionHours)||8),rate=rateFor(session.vehicle);
+  return (hours+Math.max(0,hours-limit))*rate;
+  };
   const save = () => { try { localStorage.setItem('parkside-state', JSON.stringify(state)); } catch {} };
   function checkTimeReminder(){
   state.sessions.forEach(session=>{
-  const reminderAt=Math.max(.5,Number(state.settings.maxSessionHours)-.5)*60*60*1000;
-  if(state.settings.expiryReminders&&!session.reminderSent&&elapsedMs(session)>=reminderAt){
+  const reservation=reservationForSession(session),limitAt=reservation?.endAt?new Date(reservation.endAt).getTime():new Date(session.startedAt||Date.now()).getTime()+Math.max(1,Number(state.settings.maxSessionHours)||8)*3600000;
+  if(state.settings.expiryReminders&&!session.reminderSent&&Date.now()>=limitAt-30*60000){
   session.reminderSent=true;
-  state.activities.unshift({icon:'alert',text:`<strong>${session.driver}</strong> is 30 minutes from the ${state.settings.maxSessionHours} hour parking limit`,time:'Just now'});
+  state.activities.unshift({icon:'alert',text:`<strong>${session.driver}</strong> is 30 minutes from the parking time limit`,time:'Just now'});
   save();
   if(state.driverProfile?.plate===session.plate)showToast('Parking time limit reminder: 30 minutes remaining.');
   }
   });
   }
-  function expireReservations(){let changed=false;state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&reservation.expiresAt&&Date.now()>new Date(reservation.expiresAt).getTime()){reservation.status='Expired';const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.incidents||=[];state.incidents.unshift({id:'INC-'+Date.now()+'-'+reservation.space,type:'Reservation expired',details:`Reservation ${reservation.reference} expired before driver check-in.`,space:reservation.space,status:'Open',createdAt:new Date().toISOString()});changed=true;}});if(changed){save();render();}}
+  function expireReservations(){let changed=false;state.reservations.forEach(reservation=>{const arrivalAt=new Date(reservation.arrivalAt||reservation.createdAt||Date.now()).getTime(),expiresAt=arrivalAt+Math.max(0,Number(state.settings.reservationGraceMinutes??30))*60000;if(reservation.status==='Reserved'&&Date.now()>expiresAt){reservation.status='Cancelled';reservation.cancellationReason='No-show after arrival grace period';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.incidents||=[];state.incidents.unshift({id:'INC-'+Date.now()+'-'+reservation.space,type:'Reservation cancelled after no-show',details:`Reservation ${reservation.reference} was automatically cancelled after its arrival grace period expired.`,space:reservation.space,status:'Open',createdAt:new Date().toISOString()});state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong>'s reservation ${reservation.reference} was cancelled after the arrival grace period`,time:'Just now'});changed=true;}});if(changed){save();render();}}
   function cancelReservation(reference){const reservation=state.reservations.find(item=>item.reference===reference);if(!reservation||reservation.status!=='Reserved')return;reservation.status='Cancelled';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong> cancelled reservation ${reservation.reference}`,time:'Just now'});save();render();showToast('Reservation cancelled. The space is available again.');}
 
   function renderSpaces() {
@@ -65,8 +80,8 @@
   $('#resultCount').textContent=matches.length;
   $('#baseRate').textContent=`${fmtMoney(rateFor(chosenVehicle))} / hour`;
   $('#driverSpaceGrid').innerHTML=matches.map(space=>{
-  const price=rateFor(space.type==='Standard'?chosenVehicle:space.type);
-  const kind=space.type==='EV'?'EV charging':space.type==='Accessible'?'Accessible':space.type;
+  const price=rateFor(chosenVehicle);
+  const kind=space.type;
   return `<article class="driver-space-card"><div class="driver-space-top"><span class="driver-space-type">${kind}</span><span class="driver-open-pill"><i></i>Available</span></div><div class="driver-space-id">${space.id}</div><div class="driver-space-location">${space.level} <span>  </span> Near ${space.level==='Level 1'?'main entrance':space.level==='Level 2'?'elevator':'north exit'}</div><div class="driver-space-bottom"><span class="driver-space-price">${fmtMoney(price)}<small> / hour</small></span><button class="reserve-space-btn" data-space="${space.id}">Reserve this spot <span>  </span></button></div></article>`;
   }).join('');
   $('#noSpaces').hidden=matches.length>0;
@@ -81,15 +96,15 @@
   $('#myVisit').hidden=false;
   if(session){
   $('#visitHeading').textContent=`Your car is parked in ${session.space}`;
-  $('#visitDescription').textContent=`${profile.plate} - ${session.vehicle==='EV'?'Electric vehicle':session.vehicle} - ${session.reminderSent?'30 minute time-limit reminder sent':`Time limit: ${state.settings.maxSessionHours} hours`}`;
+  $('#visitDescription').textContent=`${profile.plate} - ${session.vehicle} - ${session.reminderSent?'30 minute time-limit reminder sent':`Time limit: ${reservationForSession(session)?.duration||state.settings.maxSessionHours+' hours'}`}`;
   $('#visitDuration').textContent=elapsedLabel(elapsedMs(session));$('#visitFee').textContent=fmtMoney(feeFor(session));
-  $('#driverCheckout').hidden=false;$('#driverCheckout').textContent='End parking & pay';$('#driverCheckout').onclick=()=>openPayment(session.space);$('#cancelMyReservation').hidden=true;
+  $('#driverCheckout').hidden=false;$('#driverCheckout').textContent='End parking';$('#driverCheckout').onclick=()=>endParking(session.space);$('#cancelMyReservation').hidden=true;
   }else if(reservation?.status==='Reserved'){
   $('#visitHeading').textContent=`Space ${reservation.space} is saved for you`;$('#visitDescription').textContent=`${reservation.arrival} - ${reservation.duration} - ${reservation.plate}`;
-  $('#visitDuration').textContent='Not started';$('#visitFee').textContent='-';$('#driverCheckout').hidden=false;$('#driverCheckout').textContent='I have arrived - start parking';$('#driverCheckout').onclick=()=>checkInReservation(reservation);
+  $('#visitDuration').textContent=reservation.paymentStatus==='Paid'?'Starts '+new Date(reservation.arrivalAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Payment required before parking';$('#visitFee').textContent=reservation.paymentStatus==='Paid'?'Prepaid '+reservation.paidAmount:'Pay '+fmtMoney(prepaidAmountFor(reservation));$('#driverCheckout').hidden=false;$('#driverCheckout').textContent=reservation.paymentStatus==='Paid'?'I have arrived - start parking':'Pay before parking';$('#driverCheckout').onclick=()=>reservation.paymentStatus==='Paid'?checkInReservation(reservation):openReservationPayment(reservation);
   $('#cancelMyReservation').hidden=false;$('#cancelMyReservation').onclick=()=>cancelReservation(reservation.reference);
   }else if(reservation&&['Expired','Cancelled'].includes(reservation.status)){
-  $('#visitHeading').textContent=reservation.status==='Expired'?'Your reservation expired':'Reservation cancelled';$('#visitDescription').textContent='This space is available again. Search for a new reservation whenever you are ready.';
+  $('#visitHeading').textContent=reservation.status==='Expired'?'Your reservation expired':'Reservation cancelled';$('#visitDescription').textContent=reservation.cancellationReason==='No-show after arrival grace period'?'The arrival grace period ended without check-in. This space is available again.':'This space is available again. Search for a new reservation whenever you are ready.';
   $('#visitDuration').textContent='Not started';$('#visitFee').textContent='-';$('#driverCheckout').hidden=true;$('#cancelMyReservation').hidden=true;
   }else if(state.lastReceipt?.driver===profile.name&&state.lastReceipt?.plate===profile.plate){
   $('#visitHeading').textContent='Thanks for parking with us';$('#visitDescription').textContent=`Payment complete - Receipt ${state.lastReceipt.receipt}`;
@@ -104,33 +119,54 @@
   const space=state.spaces.find(item=>item.id===spaceId);
   if(!space||space.status!=='Available'||!isCompatible(space,chosenVehicle)){showToast('That spot is no longer available. Choose another.');render();return;}
   pendingSpace=space.id;
+  $('#reservationArrival').value=$('#arrivalTime').value;
   $('#ticketSpace').textContent=space.id;
-  $('#ticketArrival').textContent=$('#arrivalTime').value;
-  $('#ticketVehicle').textContent=chosenVehicle==='EV'?'Electric vehicle':chosenVehicle;
+  $('#ticketArrival').textContent=$('#reservationArrival').value;
+  $('#ticketVehicle').textContent=chosenVehicle;
   $('#reserveDetails').hidden=false;$('#ticketArea').hidden=true;$('#driverCheckin').hidden=true;
   $('#reserveKicker').textContent='READY WHEN YOU ARE';$('#reserveTitle').textContent='Confirm your reservation';
-  $('#reserveCopy').textContent=`Add your details to reserve space ${space.id} for ${$('#arrivalTime').value.toLowerCase()}.`;
+  const overtimePerMinute=Math.max(0,Number(state.settings.overtimeMinuteRate)||0);
+  $('#reserveCopy').textContent=`Add your details to reserve space ${space.id} for ${$('#reservationArrival').value.toLowerCase()}. Pay before parking starts. A ${state.settings.overtimeGraceMinutes}-minute grace period applies after your reserved time; overtime then costs ${fmtMoney(overtimePerMinute)} per minute.`;
   $('#doneReserve').textContent='Confirm reservation';
   $('#reserveModal').classList.add('open');$('#reserveModal').setAttribute('aria-hidden','false');$('#driverName').focus();
   }
   function confirmReservation(){
   const space=state.spaces.find(item=>item.id===pendingSpace);
   if(!space||space.status!=='Available'||!isCompatible(space,chosenVehicle)){showToast('That spot is no longer available. Choose another.');closeReserve();render();return;}
-  const driver=$('#driverName').value.trim()||'Guest Driver';
-  const plate=$('#driverPlate').value.trim().toUpperCase()||'  ';
+  const nameInput=$('#driverName'),plateInput=$('#driverPlate');
+  const driver=nameInput.value.trim(),plate=plateInput.value.trim().toUpperCase();
+  if(!driver){nameInput.focus();showToast('Please enter your name to reserve a parking spot.');return;}
+  if(!plate){plateInput.focus();showToast('Please enter your license plate to reserve a parking spot.');return;}
   const reference='PS-'+Math.random().toString(36).slice(2,7).toUpperCase();
   space.status='Reserved';
-  const createdAt=Date.now(),arrivalChoice=$('#arrivalTime').value,offset=arrivalChoice==='In 30 minutes'?30*60000:arrivalChoice==='In 1 hour'?60*60000:arrivalChoice==='In 2 hours'?120*60000:0,arrivalAt=createdAt+offset;
-  state.reservations.unshift({driver,plate,vehicle:chosenVehicle,space:space.id,arrival:arrivalChoice,duration:$('#stayDuration').value,status:'Reserved',reference,createdAt:new Date(createdAt).toISOString(),arrivalAt:new Date(arrivalAt).toISOString(),expiresAt:new Date(arrivalAt+Number(state.settings.reservationGraceMinutes)*60000).toISOString()});
+  const createdAt=Date.now(),arrivalChoice=$('#reservationArrival').value;$('#arrivalTime').value=arrivalChoice;const arrivalAt=createdAt+arrivalOffset(arrivalChoice),selectedDuration=$('#stayDuration').value;
+  const durationHours=selectedDuration==='All day'?Math.max(1,Number(state.settings.maxSessionHours)||8):Math.max(1,Number.parseInt(selectedDuration,10)||1),durationLabel=selectedDuration,endAt=arrivalAt+durationHours*3600000;
+  state.reservations.unshift({driver,plate,vehicle:chosenVehicle,space:space.id,arrival:arrivalChoice,duration:durationLabel,endAt:new Date(endAt).toISOString(),status:'Reserved',reference,createdAt:new Date(createdAt).toISOString(),arrivalAt:new Date(arrivalAt).toISOString(),expiresAt:new Date(arrivalAt+Number(state.settings.reservationGraceMinutes)*60000).toISOString()});
+  const reservation=state.reservations[0];reservation.paymentStatus='Pending';
   state.driverProfile={name:driver,plate,reference};
   state.activities.unshift({icon:'cal',text:`<strong>${driver}</strong> reserved space ${space.id}`,time:'Just now'});
-  save();$('#ticketRef').textContent=reference;$('#reserveDetails').hidden=true;$('#ticketArea').hidden=false;
-  $('#reserveKicker').textContent='YOU  RE ALL SET';$('#reserveTitle').textContent='Your spot is reserved';
-  $('#reserveCopy').textContent='When you reach the facility, check in here to start your parking session.';
-  $('#doneReserve').textContent='Got it';$('#driverCheckin').hidden=false;pendingSpace=null;render();
+  save();pendingSpace=null;paymentReservationReference=reference;paymentFailed=false;
+  const prepaidHours=durationHours;
+  const prepaidAmount=prepaidHours*rateFor(chosenVehicle);
+  $('#driverPaymentTitle').textContent='Pay before parking';$('#driverPaymentSummary').textContent=`Reservation ${reference} at space ${space.id}  ${selectedDuration} prepaid  amount due ${fmtMoney(prepaidAmount)}. Payment is required before your parking session can start.`;
+  $('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay and reserve';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');
+  $('#reserveModal').classList.remove('open');$('#reserveModal').setAttribute('aria-hidden','true');
+  }
+  function activateDueReservations(){
+  let changed=false;const now=Date.now();
+  state.reservations.filter(item=>item.status==='Reserved'&&item.paymentStatus==='Paid'&&new Date(item.arrivalAt).getTime()<=now).forEach(current=>{
+  if(current.expiresAt&&new Date(current.expiresAt).getTime()<now)return;
+  const space=state.spaces.find(item=>item.id===current.space);
+  if(!space||space.status!=='Reserved'||!isCompatible(space,current.vehicle))return;
+  current.status='Checked in';current.checkedInAt=new Date(Math.max(now,new Date(current.arrivalAt).getTime())).toISOString();space.status='Occupied';
+  state.sessions.unshift({driver:current.driver,plate:current.plate,vehicle:current.vehicle,space:current.space,started:'Just now',startedAt:current.checkedInAt,duration:'0m',status:'Active',reservationReference:current.reference});
+  state.activities.unshift({icon:'car',text:`<strong>${current.driver}</strong> arrived for reserved space ${space.id}; parking started`,time:'Just now'});changed=true;
+  });if(changed)save();
   }
   function checkInReservation(reservation){
   const current=state.reservations.find(item=>item.reference===reservation.reference);
+  if(current?.status==='Checked in'){showToast('Parking has already started for this reservation.');return;}
+  if(current?.paymentStatus!=='Paid'){showToast('Payment is required before parking can start.');openReservationPayment(current);return;}
   if(!current||current.status!=='Reserved'||(current.expiresAt&&Date.now()>new Date(current.expiresAt).getTime())){expireReservations();showToast('This reservation has expired or is no longer active.');return;}
   if(current.arrivalAt&&Date.now()<new Date(current.arrivalAt).getTime()){showToast('Your reservation arrival window has not started yet.');return;}
   const space=state.spaces.find(item=>item.id===reservation.space);
@@ -146,16 +182,36 @@
   function openPayment(spaceId){
   const session=state.sessions.find(item=>item.space===spaceId);if(!session)return;
   checkoutSpace=spaceId;paymentFailed=false;
+  paymentReservationReference=null;$('#driverPaymentTitle').textContent='Review your parking fee';
   $('#driverPaymentSummary').textContent=`${elapsedLabel(elapsedMs(session))} parked  ${session.space}  amount due ${fmtMoney(feeFor(session))}`;
   $('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay now';
   $('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');
   }
-  function simulateFailure(){paymentFailed=true;const session=state.sessions.find(item=>item.space===checkoutSpace);if(session&&!session.paymentIncidentId){state.incidents||=[];session.paymentIncidentId='INC-'+Date.now();state.incidents.unshift({id:session.paymentIncidentId,type:'Failed payment',details:`Payment attempt for ${session.driver} was declined. The active session remains open.`,space:session.space,status:'Open',createdAt:new Date().toISOString()});save();}$('#driverPaymentError').textContent='Payment was declined. Your session is still active and your space remains occupied. Choose retry to attempt payment again.';$('#driverPaymentError').hidden=false;$('#completeDriverPayment').textContent='Retry payment';}
+  function openReservationPayment(reservation){paymentReservationReference=reservation.reference;paymentFailed=false;$('#driverPaymentTitle').textContent='Pay before parking';$('#driverPaymentSummary').textContent=`Reservation ${reservation.reference} at space ${reservation.space}  ${reservation.duration} prepaid  amount due ${fmtMoney(prepaidAmountFor(reservation))}. Payment is required before parking starts.`;$('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay and reserve';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');}
+  function simulateFailure(){paymentFailed=true;const session=state.sessions.find(item=>item.space===checkoutSpace);if(session&&!session.paymentIncidentId){state.incidents||=[];session.paymentIncidentId='INC-'+Date.now();state.incidents.unshift({id:session.paymentIncidentId,type:'Failed payment',details:`Payment attempt for ${session.driver} was declined. The active session remains open.`,space:session.space,status:'Open',createdAt:new Date().toISOString()});save();}$('#driverPaymentError').textContent=paymentReservationReference?'Payment was declined. Your reservation is held, but parking will not start until payment succeeds. Choose retry to try again.':'Payment was declined. Your session remains active and your space stays occupied. Choose retry to try again.';$('#driverPaymentError').hidden=false;$('#completeDriverPayment').textContent='Retry payment';}
   function completePayment(){
-  if(paymentFailed){paymentFailed=false;$('#driverPaymentError').textContent='Retry successful. Your payment has been recorded.';$('#driverPaymentError').hidden=false;setTimeout(()=>finishCheckout(),550);return;}
-  finishCheckout();
+  if(paymentFailed){paymentFailed=false;$('#driverPaymentError').textContent='Retry successful. Your payment has been recorded.';$('#driverPaymentError').hidden=false;setTimeout(()=>paymentReservationReference?finishReservationPayment():finishCheckout(),550);return;}
+  paymentReservationReference?finishReservationPayment():finishCheckout();
+  }
+  function finishReservationPayment(){
+  const reservation=state.reservations.find(item=>item.reference===paymentReservationReference);if(!reservation)return;
+  const amount=prepaidAmountFor(reservation),receipt='RCP-'+(20482+state.payments.length),payment={receipt,driver:reservation.driver,space:reservation.space,duration:reservation.duration,method:$('#driverPaymentMethod').value,amount:fmtMoney(amount),status:'Paid',paidAt:new Date().toISOString(),plate:reservation.plate};
+  reservation.paymentStatus='Paid';reservation.paidAmount=payment.amount;reservation.paymentReceipt=receipt;state.payments.unshift(payment);state.lastReceipt={...payment};state.activities.unshift({icon:'pay',text:`<strong>${reservation.driver}</strong> prepaid ${payment.amount} for reservation ${reservation.reference}`,time:'Just now'});
+  save();paymentReservationReference=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');
+  $('#ticketRef').textContent=reservation.reference;$('#ticketArrival').textContent=reservation.arrival;$('#ticketVehicle').textContent=reservation.vehicle;$('#reserveDetails').hidden=true;$('#ticketArea').hidden=false;
+  $('#reserveKicker').textContent='PAYMENT COMPLETE';$('#reserveTitle').textContent='Your spot is reserved';$('#reserveCopy').textContent=`Payment is complete. Parking will start automatically at ${reservation.arrival}. Your reserved stay is ${reservation.duration}, followed by a ${state.settings.overtimeGraceMinutes}-minute grace period before overtime charges begin.`;
+  $('#doneReserve').textContent='Got it';$('#driverCheckin').hidden=false;$('#reserveModal').classList.add('open');$('#reserveModal').setAttribute('aria-hidden','false');activateDueReservations();render();showToast(`Payment complete. Receipt ${receipt} issued.`);
+  }
+  function endParking(spaceId){const index=state.sessions.findIndex(item=>item.space===spaceId);if(index<0)return;const session=state.sessions[index],reservation=reservationForSession(session),minutes=reservedOvertimeMinutes(reservation),extra=reservation?.endAt?overtimeChargeFor(reservation,minutes):0;if(extra>0){checkoutSpace=spaceId;paymentReservationReference=null;paymentFailed=false;$('#driverPaymentTitle').textContent='Pay overtime charge';$('#driverPaymentSummary').textContent=`You stayed ${minutes} minutes beyond your reserved end time. Overtime is charged at ${fmtMoney(state.settings.overtimeMinuteRate||0)} per minute. Amount due: ${fmtMoney(extra)}.`;$('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay overtime';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');return;}completeSessionExit(session,0);}
+  function completeSessionExit(session,extra){
+  const index=state.sessions.indexOf(session);if(index<0)return;const duration=elapsedLabel(elapsedMs(session));
+  if(extra>0){const receipt='RCP-'+(20482+state.payments.length),payment={receipt,driver:session.driver,plate:session.plate,space:session.space,duration:'Overtime',method:$('#driverPaymentMethod').value,amount:fmtMoney(extra),status:'Paid',paidAt:new Date().toISOString()};state.payments.unshift(payment);state.lastReceipt={...payment};}
+  const endedAt=new Date(),reservation=state.reservations.find(item=>item.reference===session.reservationReference),overtimeMinutes=reservedOvertimeMinutes(reservation,endedAt.getTime());
+  if(reservation){reservation.status='Completed';reservation.endedAt=endedAt.toISOString();reservation.overtime=overtimeMinutes>0;reservation.overtimeMinutes=overtimeMinutes;reservation.overtimeCharge=fmtMoney(extra);}
+  state.sessions.splice(index,1);const space=state.spaces.find(item=>item.id===session.space);if(space)space.status='Available';save();checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');render();showToast(overtimeMinutes>0?'Overtime recorded. Parking ended.':extra>0?'Overtime paid. Parking ended.':'Parking ended.');
   }
   function finishCheckout(){
+  if(checkoutSpace&&paymentReservationReference===null&&$('#driverPaymentTitle').textContent==='Pay overtime charge'){const session=state.sessions.find(item=>item.space===checkoutSpace);if(session)completeSessionExit(session,Math.max(0,feeFor(session)-Number(String(state.reservations.find(item=>item.reference===session.reservationReference)?.paidAmount||'0').replace(/[^\d.-]/g,''))));return;}
   const index=state.sessions.findIndex(item=>item.space===checkoutSpace);if(index<0)return;
   const session=state.sessions[index],amount=feeFor(session),duration=elapsedLabel(elapsedMs(session));
   const receipt='RCP-'+(20482+state.payments.length);
@@ -173,6 +229,7 @@
   function closePayment(){checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');}
 
   $('#findForm').addEventListener('submit',event=>{event.preventDefault();chosenVehicle=$('#vehicleType').value;renderSpaces();$('#results').scrollIntoView({behavior:'smooth',block:'start'});});
+  $('#reservationArrival').addEventListener('change',()=>{$('#arrivalTime').value=$('#reservationArrival').value;$('#ticketArrival').textContent=$('#reservationArrival').value;if(pendingSpace){const overtimePerMinute=Math.max(0,Number(state.settings.overtimeMinuteRate)||0);$('#reserveCopy').textContent=`Add your details to reserve space ${pendingSpace} for ${$('#reservationArrival').value.toLowerCase()}. Pay before parking starts. A ${state.settings.overtimeGraceMinutes}-minute grace period applies after your reserved time; overtime then costs ${fmtMoney(overtimePerMinute)} per minute.`;}});
   $('#vehicleType').addEventListener('change',()=>{chosenVehicle=$('#vehicleType').value;renderSpaces();});
   document.querySelectorAll('[data-filter-level]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-filter-level]').forEach(item=>item.classList.toggle('selected',item===button));levelFilter=button.dataset.filterLevel;renderSpaces();}));
   $('#resetFilters').addEventListener('click',()=>{levelFilter='All';document.querySelectorAll('[data-filter-level]').forEach(button=>button.classList.toggle('selected',button.dataset.filterLevel==='All'));renderSpaces();});
@@ -184,6 +241,7 @@
   $('#reserveClose').addEventListener('click',closeReserve);$('#reserveModal').addEventListener('click',event=>{if(event.target===$('#reserveModal'))closeReserve();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeReserve();closePayment();}});
   window.addEventListener('storage',event=>{if(event.key!=='parkside-state'||!event.newValue)return;try{state=JSON.parse(event.newValue);state.spaces||=makeDefaultSpaces();state.reservations||=[];state.sessions||=[];state.payments||=[];state.activities||=[];normalizeCurrencyRecords(state);render();}catch{}});
+  save();
   render();
-  setInterval(()=>{expireReservations();checkTimeReminder();if(state.driverProfile)renderVisit();},30000);
+  setInterval(()=>{activateDueReservations();expireReservations();checkTimeReminder();if(state.driverProfile)renderVisit();},30000);
 })();

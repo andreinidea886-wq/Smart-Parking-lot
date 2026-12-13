@@ -43,10 +43,10 @@ public final class ConsoleMain {
 
     private static ParkingLot createDemoParkingLot() {
         return new ParkingLot("Console Demo Lot", List.of(
-            new ParkingSpace("S-01", "Level 1", SpaceType.STANDARD),
+            new ParkingSpace("C-01", "Level 1", SpaceType.CAR),
             new ParkingSpace("M-01", "Level 1", SpaceType.MOTORCYCLE),
-            new ParkingSpace("E-01", "Level 1", SpaceType.EV),
-            new ParkingSpace("A-01", "Level 1", SpaceType.ACCESSIBLE)
+            new ParkingSpace("SV-01", "Level 1", SpaceType.SUV_VAN),
+            new ParkingSpace("TB-01", "Level 1", SpaceType.TRUCK_BUS)
         ));
     }
 

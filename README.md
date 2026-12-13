@@ -69,17 +69,20 @@ Then visit `http://localhost:8081`.
 
 ## Features
 
-- Filter available spaces by vehicle type.
-- Create and manage reservations.
-- Simulate vehicle check-in, parking sessions, fees, and checkout.
-- Select Maya, PayPal, GCash, GoMo, cash, or another e-wallet for simulated payment records.
-- Use the admin dashboard to review alerts, update settings, and manage parking activity.
+- Filter and reserve spaces for Car, Motorcycle, SUV / Van, or Truck / Bus. Each vehicle type has separate compatible parking slots.
+- Choose an arrival time and duration, and provide a driver name and license plate when reserving. Reservations not checked in before the configured arrival grace period are cancelled automatically and their spaces are released.
+- Simulate vehicle check-in, parking sessions, fees, checkout, and payments. Payment methods include Maya, PayPal, GCash, GoMo, cash, and another e-wallet.
+- Configure separate hourly rates for all four vehicle types, the arrival grace period, maximum session, and overtime rules in the admin dashboard.
+- Add or remove parking slots, review reservations, active sessions, payments, and alerts, and resolve operational issues.
+- Filter payments by today, this week, this month, this year, or all time. Delete individual completed reservation/payment records or clear history in bulk; bulk clearing preserves active reservations and sessions.
 
 All displayed parking rates and payment amounts use Philippine pesos (₱).
 
+Default website rates are ₱2.50/hour for cars, ₱1.25/hour for motorcycles, ₱3.50/hour for SUVs / vans, and ₱4.50/hour for trucks / buses. Administrators can edit each rate in Settings.
+
 ## Prototype notes
 
-- Parking records are stored in the browser's `localStorage`. They are specific to that browser profile and are not synchronized between devices.
+- Parking records and settings are stored in the browser's `localStorage`. They are specific to that browser profile and are not synchronized between devices. The website does not write parking records to JSON or CSV files; CSV is available as an admin payment export.
 - The Java server keeps admin sessions in memory; restarting the server ends active sessions.
 - Payment outcomes and parking entry/exit events are simulated. The site does not connect to real payment providers or IoT hardware.
 - The included demo credentials are for local demonstration. Use HTTPS, stronger credential management, persistent data storage, and a security review before any public deployment.

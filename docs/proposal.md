@@ -45,9 +45,11 @@ The project proposes a centralized system that displays compatible parking avail
 ### Driver features
 
 - View available, occupied, reserved, and out-of-service spaces, updated by the system.
-- Select a vehicle type (such as car, motorcycle, or electric vehicle) before checking availability; show only compatible spaces.
+- Select Car, Motorcycle, SUV / Van, or Truck / Bus before checking availability; each type has separate compatible spaces.
 - Filter spaces by level, location, or accessibility where applicable.
 - Request a reservation for an available, compatible space; the system confirms and assigns it.
+- Choose an arrival time and parking duration, and provide a name and license plate to confirm a reservation.
+- Automatically cancel a reservation and release its space when the driver does not check in before the configured arrival grace period expires.
 - View an automatically tracked parking session and its time limit.
 - Receive an automatic reminder before a session expires.
 - Pay an automatically calculated fee and view a receipt or transaction history.
@@ -66,8 +68,15 @@ The project proposes a centralized system that displays compatible parking avail
 - Manually correct a parking assignment, update a space's availability status, or correct a session record when needed.
 - Record the resolution or escalate issues the administrator cannot fix.
 - View occupancy and activity summaries when investigating a reported problem.
+- Configure separate hourly rates for each vehicle type, reservation arrival grace period, maximum session length, and overtime rules.
+- Add or remove parking spaces and filter payment history by today, week, month, year, or all time.
+- Delete individual completed reservation or payment records, or clear historical records in bulk while preserving active parking.
 
 ## 7. Scope and Assumptions
+
+### Current prototype implementation
+
+The browser prototype implements the four vehicle categories above with separate space types and configurable hourly rates. It supports scheduled reservation arrival times, required driver name and plate fields, automatic no-show cancellation after the configured arrival grace period, and administrator controls for slot management, rates, session rules, and payment history. Reservation, session, payment, alert, and settings data are stored in browser `localStorage`; the Java server currently handles the website and admin authentication rather than storing parking records. The console Java demo is separate and uses its own fixed demo rates.
 
 ### Included in the initial version
 

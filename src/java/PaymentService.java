@@ -1,4 +1,5 @@
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,11 +13,13 @@ import java.util.UUID;
  */
 public class PaymentService {
     private final String provider;
+    private final FeePolicy feePolicy;
     private final List<Payment> payments;
     private final Set<ParkingSession> paidSessions;
 
-    public PaymentService(String provider) {
+    public PaymentService(String provider, FeePolicy feePolicy) {
         this.provider = Validation.requireText(provider, "provider");
+        this.feePolicy = Validation.requireNonNull(feePolicy, "feePolicy");
         this.payments = new ArrayList<>();
         this.paidSessions = Collections.newSetFromMap(new IdentityHashMap<>());
     }
@@ -36,8 +39,8 @@ public class PaymentService {
         if (paidSessions.contains(checkedSession)) {
             throw new IllegalStateException("This parking session has already been paid");
         }
-        BigDecimal amount = checkedSession.getVehicle().calculateFee(
-            java.time.Duration.between(checkedSession.getStartedAt(), checkedSession.getEndedAt()));
+        BigDecimal amount = feePolicy.calculateFee(checkedSession.getVehicle(),
+            Duration.between(checkedSession.getStartedAt(), checkedSession.getEndedAt()));
         Payment payment = new Payment(UUID.randomUUID().toString(), amount, checkedMethod);
         payment.recordResult(true, Instant.now());
         payments.add(payment);

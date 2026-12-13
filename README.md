@@ -2,7 +2,7 @@
 
 A browser-based parking prototype built with HTML, CSS, JavaScript, and a small Java HTTP server. Drivers can view compatible spaces, create reservations, check in and out, and review simulated payments. Administrators can sign in to review activity, edit facility settings, and resolve alerts.
 
-The browser driver flow and Java console demo each use `Car`, `Motorcycle`, `SuvVan`, and `TruckBus` vehicle subclasses. Their overridden methods provide compatible space types and hourly rates; browser rates come from admin settings, while the console uses fixed demo rates.
+The browser driver flow and Java console demo each use `Car`, `Motorcycle`, `SuvVan`, and `TruckBus` vehicle subclasses. Their overridden methods provide compatible space types and hourly rates; browser rates come from admin settings, while the console uses fixed demo rates. Java payment processing depends on the `FeePolicy` interface, with `Rate` providing its hourly-fee implementation.
 
 ## Requirements
 

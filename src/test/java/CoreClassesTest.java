@@ -104,7 +104,7 @@ public final class CoreClassesTest {
                 types[index] + " rejects a different space type");
 
             BigDecimal expectedFee = hourlyRates[index].multiply(BigDecimal.valueOf(2));
-            check(vehicle.calculateFee(Duration.ofHours(2)).compareTo(expectedFee) == 0,
+            check(new Rate().calculateFee(vehicle, Duration.ofHours(2)).compareTo(expectedFee) == 0,
                 types[index] + " calculates a two-hour fee through the shared call");
         }
     }
@@ -228,15 +228,14 @@ public final class CoreClassesTest {
     }
 
     private static void testRate() {
-        Rate rate = new Rate(VehicleType.CAR, BigDecimal.valueOf(50));
-        check(rate.calculate(Duration.ZERO).compareTo(BigDecimal.valueOf(50)) == 0,
+        FeePolicy rate = new Rate();
+        Vehicle car = Vehicle.create("RATE-1", VehicleType.CAR);
+        check(rate.calculateFee(car, Duration.ZERO).compareTo(BigDecimal.valueOf(50)) == 0,
             "zero duration charges one hour");
-        check(rate.calculate(Duration.ofSeconds(3601)).compareTo(BigDecimal.valueOf(100)) == 0,
+        check(rate.calculateFee(car, Duration.ofSeconds(3601)).compareTo(BigDecimal.valueOf(100)) == 0,
             "partial hour rounds up");
         expectThrows(IllegalArgumentException.class,
-            () -> new Rate(VehicleType.CAR, BigDecimal.valueOf(-1)));
-        expectThrows(IllegalArgumentException.class,
-            () -> rate.calculate(Duration.ofSeconds(-1)));
+            () -> rate.calculateFee(car, Duration.ofSeconds(-1)));
     }
 
     private static void testPaymentAndService() {
@@ -255,7 +254,7 @@ public final class CoreClassesTest {
             new ParkingSpace("S-1", "L1", SpaceType.CAR)));
         ParkingService parking = new ParkingService(lot, 24);
         ParkingSession session = parking.startSession(Vehicle.create("XYZ-9", VehicleType.CAR));
-        PaymentService payments = new PaymentService("Demo");
+        PaymentService payments = new PaymentService("Demo", new Rate());
         expectThrows(IllegalStateException.class,
             () -> payments.process(session, PaymentMethod.CASH));
         parking.endSession(session);

@@ -1,25 +1,13 @@
-import java.math.BigDecimal;
 import java.time.Duration;
+import java.math.BigDecimal;
 
 /**
- * Calculates parking fees from vehicle type and elapsed time.
+ * Hourly fee policy that charges each started hour, with a one-hour minimum.
  */
-public class Rate {
-    private final VehicleType vehicleType;
-    private final BigDecimal hourlyAmount;
-
-    public Rate(VehicleType vehicleType, BigDecimal hourlyAmount) {
-        this.vehicleType = Validation.requireNonNull(vehicleType, "vehicleType");
-        this.hourlyAmount = Validation.requireNonNull(hourlyAmount, "hourlyAmount");
-        if (hourlyAmount.signum() < 0) {
-            throw new IllegalArgumentException("hourlyAmount cannot be negative");
-        }
-    }
-
-    public VehicleType getVehicleType() { return vehicleType; }
-    public BigDecimal getHourlyAmount() { return hourlyAmount; }
-
-    public BigDecimal calculate(Duration duration) {
+public class Rate implements FeePolicy {
+    @Override
+    public BigDecimal calculateFee(Vehicle vehicle, Duration duration) {
+        Vehicle checkedVehicle = Validation.requireNonNull(vehicle, "vehicle");
         Duration checkedDuration = Validation.requireNonNull(duration, "duration");
         if (checkedDuration.isNegative()) {
             throw new IllegalArgumentException("duration cannot be negative");
@@ -27,6 +15,10 @@ public class Rate {
         long seconds = checkedDuration.getSeconds();
         boolean partialHour = seconds % 3600 != 0 || checkedDuration.getNano() != 0;
         long hours = Math.max(1, seconds / 3600 + (partialHour ? 1 : 0));
+        BigDecimal hourlyAmount = Validation.requireNonNull(checkedVehicle.getHourlyRate(), "hourlyRate");
+        if (hourlyAmount.signum() < 0) {
+            throw new IllegalArgumentException("hourlyRate cannot be negative");
+        }
         return hourlyAmount.multiply(BigDecimal.valueOf(hours));
     }
 }

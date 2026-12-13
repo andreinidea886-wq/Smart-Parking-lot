@@ -19,6 +19,8 @@ Each team member is responsible for implementing and being able to explain their
 | ReservationService | Justine Mark N. Joven |
 | ParkingSession | Jiro G. Lique |
 | Rate | Jiro G. Lique |
+| FeePolicy | Jiro G. Lique |
+| FeePolicy | Jiro G. Lique |
 | ParkingService | Ahron G. Sabuezo |
 | Payment | Ahron G. Sabuezo |
 | Incident | Sir Andrei F. Nidea |

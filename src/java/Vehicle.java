@@ -1,5 +1,4 @@
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -25,14 +24,6 @@ public abstract class Vehicle {
 
     public boolean isCompatible(ParkingSpace space) {
         return space != null && space.getType() == getRequiredSpaceType();
-    }
-
-    public BigDecimal calculateFee(Duration duration) {
-        Duration checked = Validation.requireNonNull(duration, "duration");
-        if (checked.isNegative()) throw new IllegalArgumentException("duration cannot be negative");
-        long seconds = checked.getSeconds();
-        long hours = Math.max(1, seconds / 3600 + (seconds % 3600 == 0 && checked.getNano() == 0 ? 0 : 1));
-        return getHourlyRate().multiply(BigDecimal.valueOf(hours));
     }
 
     /** Creates the concrete vehicle subtype selected by the driver. */

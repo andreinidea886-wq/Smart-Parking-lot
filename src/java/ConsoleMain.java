@@ -23,7 +23,7 @@ public final class ConsoleMain {
     private static void runParkingFlow(Scanner input) {
         ParkingLot lot = createDemoParkingLot();
         ParkingService parkingService = new ParkingService(lot, 24);
-        PaymentService paymentService = new PaymentService("Console demo");
+        PaymentService paymentService = new PaymentService("Console demo", new Rate());
 
         System.out.print("Enter vehicle plate: ");
         Vehicle vehicle = Vehicle.create(input.nextLine(), chooseVehicleType(input));

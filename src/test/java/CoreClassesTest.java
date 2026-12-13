@@ -14,6 +14,7 @@ public final class CoreClassesTest {
         testValidation();
         testCompatibilityPolicy();
         testVehicle();
+        testVehicleSubclasses();
         testParkingSpace();
         testParkingLot();
         testParkingServiceAndSession();
@@ -60,6 +61,52 @@ public final class CoreClassesTest {
             () -> Vehicle.create(" ", VehicleType.CAR));
         expectThrows(IllegalArgumentException.class,
             () -> Vehicle.create("ABC-123", null));
+    }
+
+    private static void testVehicleSubclasses() {
+        VehicleType[] types = {
+            VehicleType.CAR,
+            VehicleType.MOTORCYCLE,
+            VehicleType.SUV_VAN,
+            VehicleType.TRUCK_BUS
+        };
+        Class<?>[] expectedClasses = {Car.class, Motorcycle.class, SuvVan.class, TruckBus.class};
+        SpaceType[] compatibleSpaces = {
+            SpaceType.CAR,
+            SpaceType.MOTORCYCLE,
+            SpaceType.SUV_VAN,
+            SpaceType.TRUCK_BUS
+        };
+        BigDecimal[] hourlyRates = {
+            BigDecimal.valueOf(50),
+            BigDecimal.valueOf(25),
+            BigDecimal.valueOf(75),
+            BigDecimal.valueOf(100)
+        };
+
+        for (int index = 0; index < types.length; index++) {
+            Vehicle vehicle = Vehicle.create("TYPE-" + index, types[index]);
+            check(vehicle.getClass() == expectedClasses[index],
+                types[index] + " factory call creates its subclass");
+            check(vehicle.getType() == types[index],
+                types[index] + " reports its vehicle type");
+            check(vehicle.getRequiredSpaceType() == compatibleSpaces[index],
+                types[index] + " supplies its compatible space type");
+
+            ParkingSpace matchingSpace = new ParkingSpace(
+                "MATCH-" + index, "L1", compatibleSpaces[index]);
+            check(vehicle.isCompatible(matchingSpace),
+                types[index] + " accepts its matching space");
+
+            ParkingSpace otherSpace = new ParkingSpace(
+                "OTHER-" + index, "L1", compatibleSpaces[(index + 1) % compatibleSpaces.length]);
+            check(!vehicle.isCompatible(otherSpace),
+                types[index] + " rejects a different space type");
+
+            BigDecimal expectedFee = hourlyRates[index].multiply(BigDecimal.valueOf(2));
+            check(vehicle.calculateFee(Duration.ofHours(2)).compareTo(expectedFee) == 0,
+                types[index] + " calculates a two-hour fee through the shared call");
+        }
     }
 
     private static void testParkingSpace() {

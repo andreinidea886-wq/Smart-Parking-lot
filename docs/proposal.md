@@ -102,6 +102,7 @@ The system can be organized around the following classes:
 - `User` â€” shared account details and authentication behavior.
 - `Driver`, `Attendant`, and `Administrator` â€” user roles with role-specific actions.
 - `ParkingLot` â€” facility details, zones, spaces, and capacity.
+- `ParkingQueue` and `WaitingRequest` — maintain FIFO requests and offer newly available spaces to the earliest compatible vehicle.
 - `ParkingSpace` â€” space identifier, type, status, and current assignment.
 - `Vehicle` (abstract) â€” shared plate data and polymorphic compatibility and fee behavior. `Car`, `Motorcycle`, `SuvVan`, and `TruckBus` provide type-specific space and hourly-rate behavior.
 - `Reservation` â€” reserved space, driver, time window, and reservation status.

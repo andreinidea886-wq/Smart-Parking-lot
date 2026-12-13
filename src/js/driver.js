@@ -128,6 +128,7 @@
   state.reservations ||= [];
   state.sessions ||= [];
   state.payments ||= [];
+  state.waitingQueue ||= [];
   state.activities ||= [];
   function normalizeCurrencyRecords(data) {
     data.payments.forEach(payment => {
@@ -173,6 +174,58 @@
   return feePolicy.calculateFee(vehicleFor(session.vehicle),hours+Math.max(0,hours-limit),state.settings);
   };
   const save = () => { try { localStorage.setItem('parkside-state', JSON.stringify(state)); } catch {} };
+  function processWaitingQueue() {
+    state.waitingQueue ||= [];
+    const now = Date.now();
+    state.waitingQueue.filter(item => item.status === 'Offered' && (!Number.isFinite(new Date(item.offeredAt).getTime()) || now - new Date(item.offeredAt).getTime() >= 5 * 60000))
+      .forEach(item => {
+        const space = state.spaces.find(candidate => candidate.id === item.assignedSpace);
+        if (space?.status === 'Reserved') space.status = 'Available';
+        item.status = 'Cancelled'; item.expiredAt = new Date(now).toISOString();
+        if (state.driverProfile?.queueRequestId === item.id) delete state.driverProfile.queueRequestId;
+        state.activities.unshift({icon:'cal',text:`FIFO space offer for ${item.driver} expired; the space returned to availability`,time:'Just now'});
+      });
+    const waiting = state.waitingQueue.filter(item => item.status === 'Waiting')
+      .sort((a,b) => new Date(a.queuedAt).getTime() - new Date(b.queuedAt).getTime());
+    state.spaces.filter(space => space.status === 'Available').forEach(space => {
+      const next = waiting.find(item => !item.assignedSpace && isCompatible(space, item.vehicle));
+      if (!next) return;
+      space.status = 'Reserved'; next.status = 'Offered'; next.assignedSpace = space.id;
+      next.offeredAt = new Date().toISOString(); waiting.splice(waiting.indexOf(next), 1);
+      state.activities.unshift({icon:'cal',text:`FIFO queue offered space ${space.id} to ${next.driver}`,time:'Just now'});
+    });
+  }
+  function renderQueueStatus() {
+    const node = $('#queueStatus'), request = state.waitingQueue.find(item => item.id === state.driverProfile?.queueRequestId);
+    node.replaceChildren(); if (!request) return;
+    if (request.status === 'Cancelled') { delete state.driverProfile.queueRequestId; return; }
+    const ordered = state.waitingQueue.filter(item => item.status === 'Waiting').sort((a,b) => new Date(a.queuedAt)-new Date(b.queuedAt));
+    const label = document.createElement('p');
+    label.textContent = request.status === 'Offered' ? `Compatible space ${request.assignedSpace} is ready for ${request.driver}.` : `You are number ${ordered.findIndex(item => item.id === request.id)+1} in the FIFO queue.`;
+    node.append(label);
+    if (request.status === 'Offered') { const accept=document.createElement('button');accept.type='button';accept.textContent='Accept offered space';accept.onclick=()=>acceptQueueOffer(request);node.append(accept); }
+    const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Leave queue';cancel.onclick=()=>cancelQueueRequest(request);node.append(cancel);
+  }
+  function cancelQueueRequest(request) {
+    if (request.assignedSpace) { const space=state.spaces.find(item=>item.id===request.assignedSpace);if(space?.status==='Reserved')space.status='Available'; }
+    state.waitingQueue=state.waitingQueue.filter(item=>item.id!==request.id);
+    if(state.driverProfile?.queueRequestId===request.id)delete state.driverProfile.queueRequestId;
+    processWaitingQueue();save();render();
+  }
+  function acceptQueueOffer(request) {
+    if (!reservationPolicy.canReserve(state.settings)) { showToast('Reservations are currently disabled.'); return; }
+    processWaitingQueue();
+    if (request.status !== 'Offered') { save(); render(); showToast('That queue offer expired.'); return; }
+    const space=state.spaces.find(item=>item.id===request.assignedSpace);
+    if(request.status!=='Offered'||!space||space.status!=='Reserved'||!isCompatible(space,request.vehicle)){
+      if(space?.status==='Reserved')space.status='Available';request.status='Waiting';delete request.assignedSpace;processWaitingQueue();save();render();showToast('That offer is no longer available. Your place remains in the queue.');return;
+    }
+    const createdAt=Date.now(),arrivalAt=createdAt,reference='PS-'+Math.random().toString(36).slice(2,7).toUpperCase();
+    const durationHours=Math.max(1,Number(state.settings.maxSessionHours)||8),duration=`${durationHours} hours`;
+    const reservation={driver:request.driver,plate:request.plate,vehicle:request.vehicle,space:space.id,arrival:'Now',duration,endAt:new Date(arrivalAt+durationHours*3600000).toISOString(),status:'Reserved',reference,createdAt:new Date(createdAt).toISOString(),arrivalAt:new Date(arrivalAt).toISOString(),expiresAt:new Date(reservationPolicy.getExpiresAt(arrivalAt,state.settings)).toISOString(),paymentStatus:'Pending',queueRequestId:request.id};
+    state.reservations.unshift(reservation);state.waitingQueue=state.waitingQueue.filter(item=>item.id!==request.id);state.driverProfile={name:request.driver,plate:request.plate,reference};
+    state.activities.unshift({icon:'cal',text:`<strong>${request.driver}</strong> accepted FIFO queue offer for space ${space.id}`,time:'Just now'});save();render();showToast(`Space ${space.id} is reserved. Complete payment before parking.`);
+  }
   function checkTimeReminder(){
   state.sessions.forEach(session=>{
   const reservation=reservationForSession(session),limitAt=reservation?.endAt?new Date(reservation.endAt).getTime():new Date(session.startedAt||Date.now()).getTime()+Math.max(1,Number(state.settings.maxSessionHours)||8)*3600000;
@@ -184,8 +237,8 @@
   }
   });
   }
-  function expireReservations(){let changed=false;state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&reservationPolicy.isExpired(reservation,Date.now(),state.settings)){reservation.status='Cancelled';reservation.cancellationReason='No-show after arrival grace period';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.incidents||=[];state.incidents.unshift({id:'INC-'+Date.now()+'-'+reservation.space,type:'Reservation cancelled after no-show',details:`Reservation ${reservation.reference} was automatically cancelled after its arrival grace period expired.`,space:reservation.space,status:'Open',createdAt:new Date().toISOString()});state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong>'s reservation ${reservation.reference} was cancelled after the arrival grace period`,time:'Just now'});changed=true;}});if(changed){save();render();}}
-  function cancelReservation(reference){const reservation=state.reservations.find(item=>item.reference===reference);if(!reservation||reservation.status!=='Reserved')return;reservation.status='Cancelled';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong> cancelled reservation ${reservation.reference}`,time:'Just now'});save();render();showToast('Reservation cancelled. The space is available again.');}
+  function expireReservations(){let changed=false;state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&reservationPolicy.isExpired(reservation,Date.now(),state.settings)){reservation.status='Cancelled';reservation.cancellationReason='No-show after arrival grace period';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.incidents||=[];state.incidents.unshift({id:'INC-'+Date.now()+'-'+reservation.space,type:'Reservation cancelled after no-show',details:`Reservation ${reservation.reference} was automatically cancelled after its arrival grace period expired.`,space:reservation.space,status:'Open',createdAt:new Date().toISOString()});state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong>'s reservation ${reservation.reference} was cancelled after the arrival grace period`,time:'Just now'});changed=true;}});if(changed){processWaitingQueue();save();render();}}
+  function cancelReservation(reference){const reservation=state.reservations.find(item=>item.reference===reference);if(!reservation||reservation.status!=='Reserved')return;reservation.status='Cancelled';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';processWaitingQueue();state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong> cancelled reservation ${reservation.reference}`,time:'Just now'});save();render();showToast('Reservation cancelled. The space is available again.');}
 
   function renderSpaces() {
   const matches=state.spaces.filter(space=>space.status==='Available'&&isCompatible(space,chosenVehicle)).filter(space=>levelFilter==='All'||space.level===levelFilter);
@@ -226,7 +279,7 @@
   const receipts=state.payments.filter(payment=>payment.driver===profile.name||payment.plate===profile.plate).slice(0,5);
   $('#driverPaymentHistory').hidden=receipts.length===0;
   $('#driverReceiptList').innerHTML=receipts.map(payment=>`<div class="driver-receipt-row"><span>${payment.receipt} - ${payment.method} - ${payment.duration}</span><strong>${payment.amount}</strong></div>`).join('');
-  }  function render(){renderSpaces();renderVisit();}
+  }  function render(){renderSpaces();renderVisit();renderQueueStatus();}
   function openReserve(spaceId){
   if(!reservationPolicy.canReserve(state.settings)){showToast('Reservations are currently disabled.');return;}
   const space=state.spaces.find(item=>item.id===spaceId);
@@ -333,7 +386,7 @@
   if(extra>0){const receipt='RCP-'+(20482+state.payments.length),payment={receipt,driver:session.driver,plate:session.plate,space:session.space,duration:'Overtime',method:$('#driverPaymentMethod').value,amount:fmtMoney(extra),status:'Paid',paidAt:new Date().toISOString()};state.payments.unshift(payment);state.lastReceipt={...payment};}
   const endedAt=new Date(),reservation=state.reservations.find(item=>item.reference===session.reservationReference),overtimeMinutes=reservedOvertimeMinutes(reservation,endedAt.getTime());
   if(reservation){reservation.status='Completed';reservation.endedAt=endedAt.toISOString();reservation.overtime=overtimeMinutes>0;reservation.overtimeMinutes=overtimeMinutes;reservation.overtimeCharge=fmtMoney(extra);}
-  state.sessions.splice(index,1);const space=state.spaces.find(item=>item.id===session.space);if(space)space.status='Available';save();checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');render();showToast(overtimeMinutes>0?'Overtime recorded. Parking ended.':extra>0?'Overtime paid. Parking ended.':'Parking ended.');
+  state.sessions.splice(index,1);const space=state.spaces.find(item=>item.id===session.space);if(space)space.status='Available';processWaitingQueue();save();checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');render();showToast(overtimeMinutes>0?'Overtime recorded. Parking ended.':extra>0?'Overtime paid. Parking ended.':'Parking ended.');
   }
   function finishCheckout(){
   if(checkoutSpace&&paymentReservationReference===null&&$('#driverPaymentTitle').textContent==='Pay overtime charge'){const session=state.sessions.find(item=>item.space===checkoutSpace);if(session)completeSessionExit(session,Math.max(0,feeFor(session)-Number(String(state.reservations.find(item=>item.reference===session.reservationReference)?.paidAmount||'0').replace(/[^\d.-]/g,''))));return;}
@@ -343,7 +396,7 @@
   const payment={receipt,driver:session.driver,space:session.space,duration,method:$('#driverPaymentMethod').value,amount:fmtMoney(amount),status:'Paid',paidAt:new Date().toISOString()};
   state.payments.unshift(payment);state.sessions.splice(index,1);
   if(session.paymentIncidentId){const incident=state.incidents?.find(item=>item.id===session.paymentIncidentId);if(incident){incident.status='Resolved';incident.resolution='Payment succeeded after retry.';incident.resolvedAt=new Date().toISOString();}}
-  const space=state.spaces.find(item=>item.id===session.space);if(space)space.status='Available';
+  const space=state.spaces.find(item=>item.id===session.space);if(space)space.status='Available';processWaitingQueue();
   const reservation=state.reservations.find(item=>item.reference===session.reservationReference);if(reservation)reservation.status='Completed';
   state.lastReceipt={...payment,plate:session.plate};
   state.activities.unshift({icon:'pay',text:`<strong>${session.driver}</strong> paid ${payment.amount} via ${payment.method}  ${receipt}`,time:'Just now'});
@@ -354,19 +407,29 @@
   function closePayment(){checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');}
 
   $('#findForm').addEventListener('submit',event=>{event.preventDefault();chosenVehicle=$('#vehicleType').value;renderSpaces();$('#results').scrollIntoView({behavior:'smooth',block:'start'});});
+  $('#queueJoinForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!reservationPolicy.canReserve(state.settings)){showToast('Reservations are currently disabled.');return;}
+    const driver=$('#queueDriverName').value.trim(),plate=$('#queueDriverPlate').value.trim().toUpperCase();
+    if(!driver||!plate)return;
+    if(state.waitingQueue.some(item=>item.status!=='Cancelled'&&item.plate===plate)){showToast('This vehicle already has an active queue request.');return;}
+    const request={id:'Q-'+Math.random().toString(36).slice(2,9).toUpperCase(),driver,plate,vehicle:chosenVehicle,status:'Waiting',queuedAt:new Date().toISOString()};
+    state.waitingQueue.push(request);state.driverProfile={name:driver,plate,queueRequestId:request.id};
+    processWaitingQueue();save();render();showToast(request.status==='Offered'?`A compatible space is ready at ${request.assignedSpace}.`:'You joined the FIFO waiting queue.');
+  });
   $('#reservationArrival').addEventListener('change',()=>{$('#arrivalTime').value=$('#reservationArrival').value;$('#ticketArrival').textContent=$('#reservationArrival').value;if(pendingSpace){const overtimePerMinute=Math.max(0,Number(state.settings.overtimeMinuteRate)||0);$('#reserveCopy').textContent=`Add your details to reserve space ${pendingSpace} for ${$('#reservationArrival').value.toLowerCase()}. Pay before parking starts. A ${state.settings.overtimeGraceMinutes}-minute grace period applies after your reserved time; overtime then costs ${fmtMoney(overtimePerMinute)} per minute.`;}});
   $('#vehicleType').addEventListener('change',()=>{chosenVehicle=$('#vehicleType').value;renderSpaces();});
   document.querySelectorAll('[data-filter-level]').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('[data-filter-level]').forEach(item=>item.classList.toggle('selected',item===button));levelFilter=button.dataset.filterLevel;renderSpaces();}));
   $('#resetFilters').addEventListener('click',()=>{levelFilter='All';document.querySelectorAll('[data-filter-level]').forEach(button=>button.classList.toggle('selected',button.dataset.filterLevel==='All'));renderSpaces();});
-  $('#refreshAvailability').addEventListener('click',()=>{state={...state,...readState()};state.spaces||=makeDefaultSpaces();state.reservations||=[];state.sessions||=[];state.payments||=[];state.activities||=[];normalizeCurrencyRecords(state);render();showToast('Compatible space availability refreshed.');});
+  $('#refreshAvailability').addEventListener('click',()=>{state={...state,...readState()};state.spaces||=makeDefaultSpaces();state.reservations||=[];state.sessions||=[];state.payments||=[];state.activities||=[];state.waitingQueue||=[];processWaitingQueue();normalizeCurrencyRecords(state);save();render();showToast('Compatible space availability refreshed.');});
   $('#doneReserve').addEventListener('click',()=>pendingSpace?confirmReservation():closeReserve());
   $('#driverCheckin').addEventListener('click',()=>{const reservation=state.reservations.find(item=>item.reference===state.driverProfile?.reference);if(reservation)checkInReservation(reservation);});
   $('#completeDriverPayment').addEventListener('click',completePayment);$('#simulatePaymentFailure').addEventListener('click',simulateFailure);
   $('#driverPaymentClose').addEventListener('click',closePayment);$('#driverPaymentModal').addEventListener('click',event=>{if(event.target===$('#driverPaymentModal'))closePayment();});
   $('#reserveClose').addEventListener('click',closeReserve);$('#reserveModal').addEventListener('click',event=>{if(event.target===$('#reserveModal'))closeReserve();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeReserve();closePayment();}});
-  window.addEventListener('storage',event=>{if(event.key!=='parkside-state'||!event.newValue)return;try{state=JSON.parse(event.newValue);state.spaces||=makeDefaultSpaces();state.reservations||=[];state.sessions||=[];state.payments||=[];state.activities||=[];normalizeCurrencyRecords(state);render();}catch{}});
+  window.addEventListener('storage',event=>{if(event.key!=='parkside-state'||!event.newValue)return;try{state=JSON.parse(event.newValue);state.spaces||=makeDefaultSpaces();state.reservations||=[];state.sessions||=[];state.payments||=[];state.activities||=[];state.waitingQueue||=[];processWaitingQueue();normalizeCurrencyRecords(state);save();render();}catch{}});
   save();
   render();
-  setInterval(()=>{activateDueReservations();expireReservations();checkTimeReminder();if(state.driverProfile)renderVisit();},30000);
+  setInterval(()=>{processWaitingQueue();activateDueReservations();expireReservations();checkTimeReminder();save();if(state.driverProfile)render();},30000);
 })();

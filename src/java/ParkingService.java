@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 public class ParkingService {
     private final int maxSessionHours;
     private final ParkingLot parkingLot;
+    private final ParkingQueue waitingQueue = new ParkingQueue();
 
     public ParkingService(ParkingLot parkingLot, int maxSessionHours) {
         this.parkingLot = Validation.requireNonNull(parkingLot, "parkingLot");
@@ -21,6 +22,48 @@ public class ParkingService {
 
     public ParkingLot getParkingLot() {
         return parkingLot;
+    }
+
+    public ParkingQueue getWaitingQueue() { return waitingQueue; }
+
+    public WaitingRequest joinWaitingQueue(String driverName, Vehicle vehicle) {
+        WaitingRequest request = waitingQueue.join(driverName, vehicle);
+        waitingQueue.offerAvailableSpaces(parkingLot);
+        return request;
+    }
+
+    public boolean cancelWaitingRequest(String requestId) {
+        WaitingRequest request = waitingQueue.getRequests().stream()
+            .filter(item -> item.getId().equals(requestId)).findFirst().orElse(null);
+        if (request == null) return false;
+        if (request.hasOffer()) {
+            parkingLot.getSpaces().stream().filter(space -> space.getId().equals(request.getOfferedSpaceId()))
+                .findFirst().filter(space -> space.getStatus() == SpaceStatus.RESERVED)
+                .ifPresent(ParkingSpace::release);
+        }
+        boolean cancelled = waitingQueue.cancel(requestId);
+        waitingQueue.offerAvailableSpaces(parkingLot);
+        return cancelled;
+    }
+
+    public ParkingSession claimWaitingOffer(String requestId) {
+        WaitingRequest request = waitingQueue.getRequests().stream()
+            .filter(item -> item.getId().equals(requestId)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Waiting request was not found"));
+        waitingQueue.offerAvailableSpaces(parkingLot);
+        if (request.isOfferExpired(Instant.now())) {
+            throw new IllegalStateException("The waiting offer expired; join the queue again");
+        }
+        if (!request.hasOffer()) throw new IllegalStateException("No parking space has been offered yet");
+        ParkingSpace space = parkingLot.getSpaces().stream()
+            .filter(item -> item.getId().equals(request.getOfferedSpaceId())).findFirst()
+            .orElseThrow(() -> new IllegalStateException("Offered parking space no longer exists"));
+        if (space.getStatus() != SpaceStatus.RESERVED) {
+            throw new IllegalStateException("Offered parking space is no longer reserved");
+        }
+        space.occupy();
+        waitingQueue.cancel(requestId);
+        return new ParkingSession(request.getVehicle(), space, Instant.now(), null);
     }
 
     public List<ParkingSpace> findAvailable(VehicleType type) {
@@ -68,5 +111,6 @@ public class ParkingService {
         if (!session.close(Instant.now())) {
             throw new IllegalStateException("The parking session is already closed");
         }
+        waitingQueue.offerAvailableSpaces(parkingLot);
     }
 }

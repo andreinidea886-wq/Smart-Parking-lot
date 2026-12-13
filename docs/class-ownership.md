@@ -22,6 +22,7 @@ Each team member is responsible for implementing and being able to explain their
 | Rate | Jiro G. Lique |
 | FeePolicy | Jiro G. Lique |
 | ParkingService | Ahron G. Sabuezo |
+| ParkingQueue and WaitingRequest | Ahron G. Sabuezo |
 | Payment | Ahron G. Sabuezo |
 | Incident | Sir Andrei F. Nidea |
 | PaymentService | Sir Andrei F. Nidea |

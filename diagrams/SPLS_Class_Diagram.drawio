@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="LCpjbgZTSJAraRw1W_7s" name="Class Diagram">
-        <mxGraphModel dx="933" dy="790" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+        <mxGraphModel dx="258" dy="219" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -83,16 +83,16 @@
                     <mxGeometry height="136" width="367" y="82" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-161" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ParkingService&lt;/b&gt;" vertex="1">
-                    <mxGeometry height="218" width="388" x="2172" y="948" as="geometry"/>
+                    <mxGeometry height="224" width="388" x="2172" y="948" as="geometry"/>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-162" parent="zZMWjMKffSraeE7zJoIM-161" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-maxSessionHours: int&lt;br&gt;-parkingLot: ParkingLot" vertex="1">
-                    <mxGeometry height="46" width="388" y="28" as="geometry"/>
+                <mxCell id="zZMWjMKffSraeE7zJoIM-162" parent="zZMWjMKffSraeE7zJoIM-161" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-maxSessionHours: int&lt;br&gt;-parkingLot: ParkingLot&lt;br&gt;-waitingQueue: ParkingQueue" vertex="1">
+                    <mxGeometry height="64" width="388" y="28" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-163" parent="zZMWjMKffSraeE7zJoIM-161" style="line;strokeWidth=1;fillColor=none;strokeColor=#6c8ebf;html=1;" value="" vertex="1">
-                    <mxGeometry height="8" width="388" y="74" as="geometry"/>
+                    <mxGeometry height="8" width="388" y="92" as="geometry"/>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-164" parent="zZMWjMKffSraeE7zJoIM-161" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="+ParkingService(ParkingLot, int)&lt;br&gt;+getMaxSessionHours(): int&lt;br&gt;+getParkingLot(): ParkingLot&lt;br&gt;+findAvailable(VehicleType): List&amp;lt;ParkingSpace&amp;gt;&lt;br&gt;+startSession(Vehicle): ParkingSession&lt;br&gt;+startSession(Vehicle, ParkingSpace): ParkingSession&lt;br&gt;+endSession(ParkingSession): void" vertex="1">
-                    <mxGeometry height="136" width="388" y="82" as="geometry"/>
+                <mxCell id="zZMWjMKffSraeE7zJoIM-164" parent="zZMWjMKffSraeE7zJoIM-161" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="+ParkingService(ParkingLot, int)&lt;br&gt;+findAvailable(VehicleType): List&lt;br&gt;+startSession(Vehicle): ParkingSession&lt;br&gt;+joinWaitingQueue(String, Vehicle): WaitingRequest&lt;br&gt;+claimWaitingOffer(String): ParkingSession&lt;br&gt;+cancelWaitingRequest(String): boolean&lt;br&gt;+endSession(ParkingSession): void" vertex="1">
+                    <mxGeometry height="124" width="388" y="100" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-165" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ParkingSession&lt;/b&gt;" vertex="1">
                     <mxGeometry height="380" width="409" x="2008" y="1358" as="geometry"/>
@@ -189,6 +189,18 @@
                 </mxCell>
                 <mxCell id="short-grace-policy-method" parent="short-grace-reservation-policy" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="#adjustWindow(Duration): Duration [max 15 min]" vertex="1">
                     <mxGeometry height="58" width="340" y="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="parking-queue-class" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ParkingQueue&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="126" width="360" x="3190" y="1450" as="geometry"/>
+                </mxCell>
+                <mxCell id="parking-queue-methods" parent="parking-queue-class" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="-requests: List&amp;lt;WaitingRequest&amp;gt;&lt;br&gt;+join(String, Vehicle): WaitingRequest&lt;br&gt;+offerAvailableSpaces(ParkingLot): List&lt;br&gt;+cancel(String): boolean" vertex="1">
+                    <mxGeometry height="94" width="360" y="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="waiting-request-class" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;WaitingRequest&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="126" width="360" x="3190" y="1600" as="geometry"/>
+                </mxCell>
+                <mxCell id="waiting-request-methods" parent="waiting-request-class" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="-driverName: String&lt;br&gt;-vehicle: Vehicle&lt;br&gt;-queuedAt: Instant&lt;br&gt;-offeredSpaceId: String" vertex="1">
+                    <mxGeometry height="94" width="360" y="32" as="geometry"/>
                 </mxCell>
                 <mxCell id="extended-grace-reservation-policy" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ExtendedGraceReservationPolicy&lt;/b&gt;" vertex="1">
                     <mxGeometry height="90" width="370" x="3190" y="1290" as="geometry"/>
@@ -879,6 +891,21 @@
                             <mxPoint x="3610" y="804.96"/>
                         </Array>
                     </mxGeometry>
+                </mxCell>
+                <mxCell id="parking-service-queue-edge" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-164" style="html=1;rounded=0;endArrow=open;endSize=10;exitX=0.91;exitY=0.995;exitDx=0;exitDy=0;exitPerimeter=0;" target="parking-queue-class" value="waitingQueue">
+                    <mxGeometry relative="1" x="-0.1068" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="2524.69" y="1360"/>
+                            <mxPoint x="3170" y="1360"/>
+                            <mxPoint x="3170" y="1400"/>
+                            <mxPoint x="3370" y="1400"/>
+                        </Array>
+                        <mxPoint x="2530" y="1270" as="sourcePoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="parking-queue-requests-edge" edge="1" parent="1" source="parking-queue-class" style="html=1;rounded=0;endArrow=open;endSize=10;" target="waiting-request-class" value="FIFO requests">
+                    <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>

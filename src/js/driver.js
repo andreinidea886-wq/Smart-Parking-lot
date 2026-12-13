@@ -42,9 +42,10 @@
   }
   class DefaultReservationPolicy extends ReservationPolicy {
     canReserve(settings) { return Boolean(settings.reservationsEnabled); }
+    graceMinutes(settings) { return Math.max(1, Number(settings.reservationGraceMinutes ?? 30)); }
     getExpiresAt(arrivalAt, settings) {
       const arrivalTime = new Date(arrivalAt).getTime();
-      return arrivalTime + Math.max(0, Number(settings.reservationGraceMinutes ?? 30)) * 60000;
+      return arrivalTime + this.graceMinutes(settings) * 60000;
     }
     isExpired(reservation, now, settings) {
       const arrivalAt = new Date(reservation.arrivalAt || reservation.createdAt || now).getTime();
@@ -53,6 +54,12 @@
         : this.getExpiresAt(arrivalAt, settings);
       return now > expiry;
     }
+  }
+  class ShortGraceReservationPolicy extends DefaultReservationPolicy {
+    graceMinutes(settings) { return Math.min(super.graceMinutes(settings), 15); }
+  }
+  class ExtendedGraceReservationPolicy extends DefaultReservationPolicy {
+    graceMinutes(settings) { return super.graceMinutes(settings) * 2; }
   }
   class Car extends Vehicle {
     get type() { return 'Car'; }
@@ -99,7 +106,12 @@
     if (!processor) throw new Error(`Unsupported payment method: ${method}`);
     return processor.process(amount);
   };
-  const reservationPolicy = new DefaultReservationPolicy();
+  const reservationPolicies = {
+    standard: new DefaultReservationPolicy(),
+    shortGrace: new ShortGraceReservationPolicy(),
+    extendedGrace: new ExtendedGraceReservationPolicy()
+  };
+  let reservationPolicy = reservationPolicies.standard;
   const makeDefaultSpaces = () => {
   const spaces = [];
   ['1A','1B','1C','1D','1E','1F','1G','1H','2A','2B','2C','2D','2E','2F','2G','2H','3A','3B','3C','3D','3E','3F','3G','3H'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/8)],type:['Car','Motorcycle','SUV / Van','Truck / Bus'][i%4],status:'Available'}));
@@ -127,8 +139,10 @@
     });
   }
   normalizeCurrencyRecords(state);
-  const defaultSettings={rates:{car:2.5,motorcycle:1.25,suvVan:3.5,truckBus:4.5},overtimeMinuteRate:0.05,overtimeGraceMinutes:5,maxSessionHours:8,reservationGraceMinutes:30,reservationsEnabled:true,expiryReminders:true};
+  const defaultSettings={rates:{car:2.5,motorcycle:1.25,suvVan:3.5,truckBus:4.5},overtimeMinuteRate:0.05,overtimeGraceMinutes:5,maxSessionHours:8,reservationGraceMinutes:30,reservationPolicy:'standard',reservationsEnabled:true,expiryReminders:true};
   const savedRates=state.settings?.rates||{}; state.settings={...defaultSettings,...state.settings,rates:{car:savedRates.car??savedRates.standard??2.5,motorcycle:savedRates.motorcycle??1.25,suvVan:savedRates.suvVan??savedRates.ev??3.5,truckBus:savedRates.truckBus??4.5}};
+  if (!reservationPolicies[state.settings.reservationPolicy]) state.settings.reservationPolicy = 'standard';
+  reservationPolicy = reservationPolicies[state.settings.reservationPolicy];
   state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&!reservation.expiresAt){let arrivalAt=new Date(reservation.arrivalAt||reservation.createdAt||(reservation.arrival&&reservation.arrival!=='Now'?new Date(new Date().toDateString()+' '+reservation.arrival):Date.now()));if(Number.isNaN(arrivalAt.getTime()))arrivalAt=new Date();reservation.arrivalAt=arrivalAt.toISOString();reservation.expiresAt=new Date(reservationPolicy.getExpiresAt(arrivalAt,state.settings)).toISOString();}});
   let levelFilter = 'All';
   let chosenVehicle = $('#vehicleType').value;

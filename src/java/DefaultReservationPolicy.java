@@ -3,7 +3,7 @@ import java.time.Instant;
 import java.util.List;
 
 /** Default owner and duplicate-reservation rules with a configured expiry window. */
-public final class DefaultReservationPolicy implements ReservationPolicy {
+public class DefaultReservationPolicy implements ReservationPolicy {
     @Override
     public void validateRequest(Driver driver, Vehicle vehicle, List<Reservation> existingReservations) {
         Driver checkedDriver = Validation.requireNonNull(driver, "driver");
@@ -35,9 +35,17 @@ public final class DefaultReservationPolicy implements ReservationPolicy {
             throw new IllegalArgumentException("reservationWindow must be greater than zero");
         }
         try {
-            return checkedArrival.plus(checkedWindow);
+            Duration effectiveWindow = adjustWindow(checkedWindow);
+            if (effectiveWindow.isNegative() || effectiveWindow.isZero()) {
+                throw new IllegalArgumentException("effective reservation window must be greater than zero");
+            }
+            return checkedArrival.plus(effectiveWindow);
         } catch (ArithmeticException | java.time.DateTimeException exception) {
             throw new IllegalArgumentException("reservationWindow is too large", exception);
         }
+    }
+
+    protected Duration adjustWindow(Duration reservationWindow) {
+        return reservationWindow;
     }
 }

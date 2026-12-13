@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="LCpjbgZTSJAraRw1W_7s" name="Class Diagram">
-        <mxGraphModel dx="538" dy="456" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+        <mxGraphModel dx="933" dy="790" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -183,6 +183,18 @@
                 </mxCell>
                 <mxCell id="default-reservation-policy-methods" parent="default-reservation-policy" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="+validateRequest(Driver, Vehicle, List&amp;lt;Reservation&amp;gt;): void&lt;br&gt;+calculateExpiry(Instant, Duration): Instant" vertex="1">
                     <mxGeometry height="80" width="340" y="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="short-grace-reservation-policy" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ShortGraceReservationPolicy&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="90" width="340" x="3190" y="1180" as="geometry"/>
+                </mxCell>
+                <mxCell id="short-grace-policy-method" parent="short-grace-reservation-policy" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="#adjustWindow(Duration): Duration [max 15 min]" vertex="1">
+                    <mxGeometry height="58" width="340" y="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="extended-grace-reservation-policy" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ExtendedGraceReservationPolicy&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="90" width="370" x="3190" y="1290" as="geometry"/>
+                </mxCell>
+                <mxCell id="extended-grace-policy-method" parent="extended-grace-reservation-policy" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="#adjustWindow(Duration): Duration [2× window]" vertex="1">
+                    <mxGeometry height="58" width="370" y="32" as="geometry"/>
                 </mxCell>
                 <mxCell id="payment-processor-interface" parent="1" style="swimlane;fontStyle=2;childLayout=stackLayout;horizontal=1;startSize=48;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#ffffff;" value="&amp;lt;&amp;lt;interface&amp;gt;&amp;gt;&lt;br&gt;&lt;b&gt;PaymentProcessor&lt;/b&gt;" vertex="1">
                     <mxGeometry height="112" width="260" x="280" y="2426" as="geometry"/>
@@ -851,6 +863,22 @@
                 </mxCell>
                 <mxCell id="default-reservation-policy-realization" edge="1" parent="1" source="default-reservation-policy-methods" style="html=1;rounded=0;dashed=1;endArrow=block;endFill=0;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="reservation-policy-interface" value="implements">
                     <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="short-grace-policy-inheritance" edge="1" parent="1" source="short-grace-reservation-policy" style="html=1;rounded=0;dashed=1;endArrow=block;endFill=1;endSize=14;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1.003;entryY=0.644;entryDx=0;entryDy=0;entryPerimeter=0;" target="default-reservation-policy-methods" value="extends">
+                    <mxGeometry relative="1" x="0.0615" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="3580" y="1225"/>
+                            <mxPoint x="3580" y="843.52"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="extended-grace-policy-inheritance" edge="1" parent="1" source="extended-grace-reservation-policy" style="html=1;rounded=0;dashed=1;endArrow=block;endFill=1;endSize=14;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.992;entryY=0.162;entryDx=0;entryDy=0;entryPerimeter=0;" target="default-reservation-policy-methods" value="extends">
+                    <mxGeometry relative="1" x="-0.0193" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="3610" y="1335"/>
+                            <mxPoint x="3610" y="804.96"/>
+                        </Array>
+                    </mxGeometry>
                 </mxCell>
             </root>
         </mxGraphModel>

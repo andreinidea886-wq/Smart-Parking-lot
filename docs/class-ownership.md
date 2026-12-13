@@ -17,7 +17,7 @@ Each team member is responsible for implementing and being able to explain their
 | TruckBus | Justine Mark N. Joven |
 | Reservation | Justine Mark N. Joven |
 | ReservationService | Justine Mark N. Joven |
-| ReservationPolicy and DefaultReservationPolicy | Justine Mark N. Joven |
+| ReservationPolicy, DefaultReservationPolicy, ShortGraceReservationPolicy, ExtendedGraceReservationPolicy | Justine Mark N. Joven |
 | ParkingSession | Jiro G. Lique |
 | Rate | Jiro G. Lique |
 | FeePolicy | Jiro G. Lique |

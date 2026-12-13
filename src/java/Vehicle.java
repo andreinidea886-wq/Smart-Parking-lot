@@ -1,8 +1,17 @@
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Map;
+import java.util.function.Function;
 
 /** Common data and polymorphic behavior for parking vehicles. */
 public abstract class Vehicle {
+    private static final Map<VehicleType, Function<String, Vehicle>> SUBTYPES = Map.of(
+        VehicleType.CAR, Car::new,
+        VehicleType.MOTORCYCLE, Motorcycle::new,
+        VehicleType.SUV_VAN, SuvVan::new,
+        VehicleType.TRUCK_BUS, TruckBus::new
+    );
+
     private final String plate;
 
     protected Vehicle(String plate) {
@@ -29,12 +38,8 @@ public abstract class Vehicle {
     /** Creates the concrete vehicle subtype selected by the driver. */
     public static Vehicle create(String plate, VehicleType type) {
         VehicleType checked = Validation.requireNonNull(type, "type");
-        switch (checked) {
-            case CAR: return new Car(plate);
-            case MOTORCYCLE: return new Motorcycle(plate);
-            case SUV_VAN: return new SuvVan(plate);
-            case TRUCK_BUS: return new TruckBus(plate);
-            default: throw new IllegalArgumentException("Unsupported vehicle type: " + checked);
-        }
+        Function<String, Vehicle> constructor = SUBTYPES.get(checked);
+        if (constructor == null) throw new IllegalArgumentException("Unsupported vehicle type: " + checked);
+        return constructor.apply(plate);
     }
 }

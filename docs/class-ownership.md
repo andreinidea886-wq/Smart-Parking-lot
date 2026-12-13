@@ -11,6 +11,10 @@ Each team member is responsible for implementing and being able to explain their
 | ParkingLot | Simvile Devanni Z. Ginga |
 | ParkingSpace | Simvile Devanni Z. Ginga |
 | Vehicle | Justine Mark N. Joven |
+| Car | Justine Mark N. Joven |
+| Motorcycle | Justine Mark N. Joven |
+| SuvVan | Justine Mark N. Joven |
+| TruckBus | Justine Mark N. Joven |
 | Reservation | Justine Mark N. Joven |
 | ReservationService | Justine Mark N. Joven |
 | ParkingSession | Jiro G. Lique |
@@ -21,3 +25,5 @@ Each team member is responsible for implementing and being able to explain their
 | PaymentService | Sir Andrei F. Nidea |
 
 Each member owns at least two classes.
+
+The browser equivalents of `Vehicle`, `Car`, `Motorcycle`, `SuvVan`, and `TruckBus` are implemented together in `src/js/driver.js` under the Vehicle owner's assignment.

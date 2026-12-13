@@ -103,18 +103,18 @@ The system can be organized around the following classes:
 - `Driver`, `Attendant`, and `Administrator` â€” user roles with role-specific actions.
 - `ParkingLot` â€” facility details, zones, spaces, and capacity.
 - `ParkingSpace` â€” space identifier, type, status, and current assignment.
-- `Vehicle` â€” plate number, type, and associated driver.
+- `Vehicle` (abstract) â€” shared plate data and polymorphic compatibility and fee behavior. `Car`, `Motorcycle`, `SuvVan`, and `TruckBus` provide type-specific space and hourly-rate behavior.
 - `Reservation` â€” reserved space, driver, time window, and reservation status.
 - `ParkingSession` â€” vehicle, space, entry time, exit time, and session status.
 - `Rate` â€” pricing rules used to calculate a session fee.
 - `Payment` â€” amount, method, transaction status, and receipt information.
 - `Incident` â€” a recorded parking-rule issue or operational event.
 
-The design applies core OOP concepts: **encapsulation** to protect object state, **inheritance** for shared user behavior, **polymorphism** for role-specific actions, and **abstraction** to keep workflows separate from storage and payment details. Services such as `ReservationService`, `ParkingService`, and `PaymentService` can coordinate related operations.
+The design applies core OOP concepts: **encapsulation** to protect object state, **inheritance** for shared user and vehicle behavior, **polymorphism** for role-specific actions and vehicle compatibility/pricing, and **abstraction** to keep workflows separate from storage and payment details. Services such as `ReservationService`, `ParkingService`, and `PaymentService` can coordinate related operations. Both the browser flow (`driver.js`) and Java console flow create the selected concrete vehicle type and use its overridden compatibility and fee behavior. Browser subtype rates come from admin-configured settings; the Java console subtype rates are fixed demo values.
 
 ## 9. Main Workflow
 
-1. The driver selects a vehicle type; the system shows available compatible spaces.
+1. The driver selects a vehicle type; the browser or Java console creates the matching `Vehicle` subclass, and the system shows available compatible spaces.
 2. If the driver requests a reservation, the system checks availability and assigns a compatible space.
 3. When the vehicle arrives, the system verifies the reservation or assigns an available compatible space automatically.
 4. The system starts the parking session and updates occupancy from the entry event.

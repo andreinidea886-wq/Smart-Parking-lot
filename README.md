@@ -2,6 +2,8 @@
 
 A browser-based parking prototype built with HTML, CSS, JavaScript, and a small Java HTTP server. Drivers can view compatible spaces, create reservations, check in and out, and review simulated payments. Administrators can sign in to review activity, edit facility settings, and resolve alerts.
 
+The browser driver flow and Java console demo each use `Car`, `Motorcycle`, `SuvVan`, and `TruckBus` vehicle subclasses. Their overridden methods provide compatible space types and hourly rates; browser rates come from admin settings, while the console uses fixed demo rates.
+
 ## Requirements
 
 - Java 11 or newer (a JDK is required to compile `Server.java`)
@@ -21,7 +23,7 @@ javac *.java
 java ConsoleMain
 ```
 
-Choose **1** to enter a vehicle, select its type and a payment method, and complete one simulated parking session and payment. The demo uses PHP 50 per hour and charges at least one hour.
+Choose **1** to enter a vehicle, select its type and a payment method, and complete one simulated parking session and payment. The console creates a `Car`, `Motorcycle`, `SuvVan`, or `TruckBus` subtype; each subtype supplies its compatible space type and hourly fee through overridden methods. Fees are PHP 50/hour for cars, PHP 25/hour for motorcycles, PHP 75/hour for SUVs/vans, and PHP 100/hour for trucks/buses, with a one-hour minimum.
 
 ### Run the website
 

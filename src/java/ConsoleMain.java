@@ -1,7 +1,4 @@
-import java.math.BigDecimal;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Scanner;
 
 /** Runs one complete parking and payment flow in the console. */
@@ -26,10 +23,10 @@ public final class ConsoleMain {
     private static void runParkingFlow(Scanner input) {
         ParkingLot lot = createDemoParkingLot();
         ParkingService parkingService = new ParkingService(lot, 24);
-        PaymentService paymentService = new PaymentService("Console demo", createDemoRates());
+        PaymentService paymentService = new PaymentService("Console demo");
 
         System.out.print("Enter vehicle plate: ");
-        Vehicle vehicle = new Vehicle(input.nextLine(), chooseVehicleType(input));
+        Vehicle vehicle = Vehicle.create(input.nextLine(), chooseVehicleType(input));
 
         ParkingSession session = parkingService.startSession(vehicle);
         System.out.println("Vehicle parked in space " + session.getSpace().getId() + ".");
@@ -48,14 +45,6 @@ public final class ConsoleMain {
             new ParkingSpace("SV-01", "Level 1", SpaceType.SUV_VAN),
             new ParkingSpace("TB-01", "Level 1", SpaceType.TRUCK_BUS)
         ));
-    }
-
-    private static Map<VehicleType, Rate> createDemoRates() {
-        Map<VehicleType, Rate> rates = new EnumMap<>(VehicleType.class);
-        for (VehicleType type : VehicleType.values()) {
-            rates.put(type, new Rate(type, BigDecimal.valueOf(50)));
-        }
-        return rates;
     }
 
     private static VehicleType chooseVehicleType(Scanner input) {

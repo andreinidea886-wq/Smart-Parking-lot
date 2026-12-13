@@ -1,6 +1,46 @@
 (() => {
   const $ = selector => document.querySelector(selector);
   const levels = ['Level 1', 'Level 2', 'Level 3'];
+  class Vehicle {
+    get type() { throw new Error('Vehicle subtype must define its type.'); }
+    get spaceType() { throw new Error('Vehicle subtype must define its compatible space type.'); }
+    getHourlyRate(settings) { throw new Error('Vehicle subtype must define its hourly rate.'); }
+    isCompatible(space) { return Boolean(space && space.type === this.spaceType); }
+    calculateFee(hours, settings) {
+      return Math.max(1, Number(hours) || 1) * this.getHourlyRate(settings);
+    }
+  }
+  class Car extends Vehicle {
+    get type() { return 'Car'; }
+    get spaceType() { return 'Car'; }
+    getHourlyRate(settings) { return Number(settings.rates.car); }
+  }
+  class Motorcycle extends Vehicle {
+    get type() { return 'Motorcycle'; }
+    get spaceType() { return 'Motorcycle'; }
+    getHourlyRate(settings) { return Number(settings.rates.motorcycle); }
+  }
+  class SuvVan extends Vehicle {
+    get type() { return 'SUV / Van'; }
+    get spaceType() { return 'SUV / Van'; }
+    getHourlyRate(settings) { return Number(settings.rates.suvVan); }
+  }
+  class TruckBus extends Vehicle {
+    get type() { return 'Truck / Bus'; }
+    get spaceType() { return 'Truck / Bus'; }
+    getHourlyRate(settings) { return Number(settings.rates.truckBus); }
+  }
+  const vehicleTypes = {
+    'Car': Car,
+    'Motorcycle': Motorcycle,
+    'SUV / Van': SuvVan,
+    'Truck / Bus': TruckBus
+  };
+  const vehicleFor = type => {
+    const VehicleClass = vehicleTypes[type];
+    if (!VehicleClass) throw new Error(`Unsupported vehicle type: ${type}`);
+    return new VehicleClass();
+  };
   const makeDefaultSpaces = () => {
   const spaces = [];
   ['1A','1B','1C','1D','1E','1F','1G','1H','2A','2B','2C','2D','2E','2F','2G','2H','3A','3B','3C','3D','3E','3F','3G','3H'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/8)],type:['Car','Motorcycle','SUV / Van','Truck / Bus'][i%4],status:'Available'}));
@@ -38,14 +78,14 @@
   let paymentReservationReference = null;
   let paymentFailed = false;
 
-  const isCompatible = (space, vehicle) => space.type === vehicle;
+  const isCompatible = (space, vehicle) => vehicleFor(vehicle).isCompatible(space);
   const availableCount = () => state.spaces.filter(space => space.status === 'Available').length;
-  const rateFor = vehicle => Number(state.settings.rates[{'Car':'car','Motorcycle':'motorcycle','SUV / Van':'suvVan','Truck / Bus':'truckBus'}[vehicle]]);
+  const rateFor = vehicle => vehicleFor(vehicle).getHourlyRate(state.settings);
   const prepaidHoursFor = reservation => {
   if(reservation.endAt&&reservation.arrivalAt){const hours=(new Date(reservation.endAt)-new Date(reservation.arrivalAt))/3600000;return Math.max(1,Math.ceil(hours));}
   return reservation.duration==='All day'?Number(state.settings.maxSessionHours):Math.max(1,Number.parseInt(reservation.duration,10)||1);
   };
-  const prepaidAmountFor = reservation => prepaidHoursFor(reservation)*rateFor(reservation.vehicle);
+  const prepaidAmountFor = reservation => vehicleFor(reservation.vehicle).calculateFee(prepaidHoursFor(reservation),state.settings);
   const arrivalOffset = choice => {const minutes=choice.match(/^In (\d+) minutes?$/);if(minutes)return Number(minutes[1])*60000;if(choice==='In 1 hour')return 60*60000;if(choice==='In 2 hours')return 120*60000;return 0;};
   const fmtMoney = amount => '₱' + amount.toFixed(2);
   const elapsedMs = session => Math.max(0, Date.now() - new Date(session.startedAt || Date.now()).getTime());
@@ -56,8 +96,8 @@
   const feeFor = session => {
   const reservation=reservationForSession(session);
   if(reservation?.endAt){const reservedPrice=Number(String(reservation.paidAmount||'0').replace(/[^\d.-]/g,''));return reservedPrice+overtimeChargeFor(reservation,reservedOvertimeMinutes(reservation));}
-  const hours=Math.max(1,Math.ceil(elapsedMs(session)/3600000)),limit=Math.max(1,Number(state.settings.maxSessionHours)||8),rate=rateFor(session.vehicle);
-  return (hours+Math.max(0,hours-limit))*rate;
+  const hours=Math.max(1,Math.ceil(elapsedMs(session)/3600000)),limit=Math.max(1,Number(state.settings.maxSessionHours)||8);
+  return vehicleFor(session.vehicle).calculateFee(hours+Math.max(0,hours-limit),state.settings);
   };
   const save = () => { try { localStorage.setItem('parkside-state', JSON.stringify(state)); } catch {} };
   function checkTimeReminder(){
@@ -147,7 +187,7 @@
   state.activities.unshift({icon:'cal',text:`<strong>${driver}</strong> reserved space ${space.id}`,time:'Just now'});
   save();pendingSpace=null;paymentReservationReference=reference;paymentFailed=false;
   const prepaidHours=durationHours;
-  const prepaidAmount=prepaidHours*rateFor(chosenVehicle);
+  const prepaidAmount=vehicleFor(chosenVehicle).calculateFee(prepaidHours,state.settings);
   $('#driverPaymentTitle').textContent='Pay before parking';$('#driverPaymentSummary').textContent=`Reservation ${reference} at space ${space.id}  ${selectedDuration} prepaid  amount due ${fmtMoney(prepaidAmount)}. Payment is required before your parking session can start.`;
   $('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay and reserve';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');
   $('#reserveModal').classList.remove('open');$('#reserveModal').setAttribute('aria-hidden','true');

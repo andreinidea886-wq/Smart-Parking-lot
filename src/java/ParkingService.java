@@ -1,5 +1,6 @@
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 
 
 /**
@@ -26,9 +27,17 @@ public class ParkingService {
         return parkingLot.availableSpaces(Validation.requireNonNull(type, "type"));
     }
 
+    public List<ParkingSpace> findAvailable(Vehicle vehicle) {
+        Vehicle checkedVehicle = Validation.requireNonNull(vehicle, "vehicle");
+        return parkingLot.getSpaces().stream()
+            .filter(space -> space.getStatus() == SpaceStatus.AVAILABLE)
+            .filter(checkedVehicle::isCompatible)
+            .collect(Collectors.toList());
+    }
+
     public ParkingSession startSession(Vehicle vehicle) {
         Validation.requireNonNull(vehicle, "vehicle");
-        List<ParkingSpace> spaces = findAvailable(vehicle.getType());
+        List<ParkingSpace> spaces = findAvailable(vehicle);
         for (ParkingSpace space : spaces) {
             ParkingSession session = startSession(vehicle, space);
             if (session != null) {

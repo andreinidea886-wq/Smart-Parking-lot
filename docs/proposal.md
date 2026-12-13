@@ -107,11 +107,12 @@ The system can be organized around the following classes:
 - `Reservation` â€” reserved space, driver, time window, and reservation status.
 - `ParkingSession` â€” vehicle, space, entry time, exit time, and session status.
 - `FeePolicy` â€” interface for calculating session fees; `Rate` implements the hourly fee rule using the selected vehicle's rate.
-- `FeePolicy` â€” fee-calculation interface used by `PaymentService`; `Rate` provides the hourly implementation.
+- `PaymentProcessor` â€” interface for interchangeable payment methods; simulated processors implement it, and `PaymentService` depends on the interface.
+- `ReservationPolicy` â€” interface for reservation validation and expiry rules; `ReservationService` depends on it rather than embedding a fixed policy.
 - `Payment` â€” amount, method, transaction status, and receipt information.
 - `Incident` â€” a recorded parking-rule issue or operational event.
 
-The design applies core OOP concepts: **encapsulation** to protect object state, **inheritance** for shared user and vehicle behavior, **polymorphism** for role-specific actions and vehicle compatibility/pricing, and **abstraction** to keep workflows separate from storage and payment details. Services such as `ReservationService`, `ParkingService`, and `PaymentService` can coordinate related operations. Both the browser flow (`driver.js`) and Java console flow create the selected concrete vehicle type and use its overridden compatibility and fee behavior. Fee calculation is called through `FeePolicy`; `Rate` supplies the hourly implementation. Browser subtype rates come from admin-configured settings; the Java console subtype rates are fixed demo values.
+The design applies core OOP concepts: **encapsulation** to protect object state, **inheritance** for shared user and vehicle behavior, **polymorphism** for role-specific actions and vehicle compatibility/pricing, and **abstraction** to keep workflows separate from storage and payment details. Services such as `ReservationService`, `ParkingService`, and `PaymentService` can coordinate related operations. Both the browser flow (`driver.js`) and Java console flow create the selected concrete vehicle type and use its overridden compatibility and fee behavior. Fee calculation is called through `FeePolicy`; `Rate` supplies the hourly implementation. Payment selection uses the `PaymentProcessor` abstraction, with method-specific simulated implementations. Reservation checks and expiry are delegated to `ReservationPolicy` implementations. Browser subtype rates come from admin-configured settings; the Java console subtype rates are fixed demo values.
 
 ## 9. Main Workflow
 

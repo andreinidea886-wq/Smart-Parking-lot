@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="LCpjbgZTSJAraRw1W_7s" name="Class Diagram">
-        <mxGraphModel dx="645" dy="547" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+        <mxGraphModel dx="538" dy="456" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -139,13 +139,13 @@
                 <mxCell id="zZMWjMKffSraeE7zJoIM-179" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;PaymentService&lt;/b&gt;" vertex="1">
                     <mxGeometry height="236" width="360" x="1527" y="610" as="geometry"/>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-180" parent="zZMWjMKffSraeE7zJoIM-179" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-provider: String&lt;br&gt;-feePolicy: FeePolicy&lt;br&gt;-payments: List&amp;lt;Payment&amp;gt;&lt;br&gt;-paidSessions: Set&amp;lt;ParkingSession&amp;gt;" vertex="1">
+                <mxCell id="zZMWjMKffSraeE7zJoIM-180" parent="zZMWjMKffSraeE7zJoIM-179" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-provider: String&lt;br&gt;-feePolicy: FeePolicy&lt;br&gt;-paymentProcessors: Map&amp;lt;PaymentMethod, PaymentProcessor&amp;gt;&lt;br&gt;-payments: List&amp;lt;Payment&amp;gt;&lt;br&gt;-paidSessions: Set&amp;lt;ParkingSession&amp;gt;" vertex="1">
                     <mxGeometry height="82" width="360" y="28" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-181" parent="zZMWjMKffSraeE7zJoIM-179" style="line;strokeWidth=1;fillColor=none;strokeColor=#6c8ebf;html=1;" value="" vertex="1">
                     <mxGeometry height="8" width="360" y="110" as="geometry"/>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-182" parent="zZMWjMKffSraeE7zJoIM-179" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="+PaymentService(String, FeePolicy)&lt;br&gt;+getProvider(): String&lt;br&gt;+getPayments(): List&amp;lt;Payment&amp;gt;&lt;br&gt;+process(ParkingSession, PaymentMethod): Payment [calls FeePolicy]&lt;br&gt;+issueReceipt(Payment): String" vertex="1">
+                <mxCell id="zZMWjMKffSraeE7zJoIM-182" parent="zZMWjMKffSraeE7zJoIM-179" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="+PaymentService(String, FeePolicy, List&amp;lt;PaymentProcessor&amp;gt;)&lt;br&gt;+getProvider(): String&lt;br&gt;+getPayments(): List&amp;lt;Payment&amp;gt;&lt;br&gt;+process(ParkingSession, PaymentMethod): Payment [calls interfaces]&lt;br&gt;+issueReceipt(Payment): String" vertex="1">
                     <mxGeometry height="118" width="360" y="118" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-183" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#ffffff;" value="&amp;lt;&amp;lt;enumeration&amp;gt;&amp;gt;&lt;br&gt;&lt;b&gt;PaymentStatus&lt;/b&gt;" vertex="1">
@@ -172,6 +172,130 @@
                 <mxCell id="fee-policy-method" parent="fee-policy-interface" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="+calculateFee(Vehicle, Duration): BigDecimal" vertex="1">
                     <mxGeometry height="64" width="270" y="48" as="geometry"/>
                 </mxCell>
+                <mxCell id="reservation-policy-interface" parent="1" style="swimlane;fontStyle=2;childLayout=stackLayout;horizontal=1;startSize=48;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#ffffff;" value="&amp;lt;&amp;lt;interface&amp;gt;&amp;gt;&lt;br&gt;&lt;b&gt;ReservationPolicy&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="112" width="320" x="3200" y="1000" as="geometry"/>
+                </mxCell>
+                <mxCell id="reservation-policy-methods" parent="reservation-policy-interface" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="+validateRequest(Driver, Vehicle, List&amp;lt;Reservation&amp;gt;): void&lt;br&gt;+calculateExpiry(Instant, Duration): Instant" vertex="1">
+                    <mxGeometry height="64" width="320" y="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="default-reservation-policy" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;DefaultReservationPolicy&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="112" width="340" x="3190" y="760" as="geometry"/>
+                </mxCell>
+                <mxCell id="default-reservation-policy-methods" parent="default-reservation-policy" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="+validateRequest(Driver, Vehicle, List&amp;lt;Reservation&amp;gt;): void&lt;br&gt;+calculateExpiry(Instant, Duration): Instant" vertex="1">
+                    <mxGeometry height="80" width="340" y="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="payment-processor-interface" parent="1" style="swimlane;fontStyle=2;childLayout=stackLayout;horizontal=1;startSize=48;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#ffffff;" value="&amp;lt;&amp;lt;interface&amp;gt;&amp;gt;&lt;br&gt;&lt;b&gt;PaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="112" width="260" x="280" y="2426" as="geometry"/>
+                </mxCell>
+                <mxCell id="payment-processor-methods" parent="payment-processor-interface" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="+getMethod(): PaymentMethod&lt;br&gt;+process(BigDecimal): boolean" vertex="1">
+                    <mxGeometry height="64" width="260" y="48" as="geometry"/>
+                </mxCell>
+                <mxCell id="simulated-payment-base" parent="1" style="swimlane;fontStyle=2;childLayout=stackLayout;horizontal=1;startSize=32;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;&amp;lt;&amp;lt;abstract&amp;gt;&amp;gt;&lt;br&gt;AbstractSimulatedPaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="112" width="330" x="665" y="2430" as="geometry"/>
+                </mxCell>
+                <mxCell id="simulated-payment-base-methods" parent="simulated-payment-base" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="+getMethod(): PaymentMethod&lt;br&gt;+process(BigDecimal): boolean" vertex="1">
+                    <mxGeometry height="64" width="330" y="32" as="geometry"/>
+                </mxCell>
+                <mxCell id="processor-maya" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;MayaPaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="76" width="220" x="260" y="2890" as="geometry"/>
+                </mxCell>
+                <mxCell id="processor-paypal" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;PayPalPaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="76" width="220" x="510" y="2890" as="geometry"/>
+                </mxCell>
+                <mxCell id="processor-gcash" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;GCashPaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="76" width="220" x="760" y="2890" as="geometry"/>
+                </mxCell>
+                <mxCell id="processor-gomo" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;GoMoPaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="76" width="220" x="1010" y="2890" as="geometry"/>
+                </mxCell>
+                <mxCell id="processor-cash" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;CashPaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="76" width="220" x="1260" y="2890" as="geometry"/>
+                </mxCell>
+                <mxCell id="processor-other-wallet" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;OtherEWalletPaymentProcessor&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="76" width="220" x="1510" y="2890" as="geometry"/>
+                </mxCell>
+                <mxCell id="payment-service-uses-processor" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-179" style="html=1;rounded=0;endArrow=open;endSize=10;" target="payment-processor-interface" value="paymentProcessor">
+                    <mxGeometry relative="1" x="0.0801" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1400" y="728"/>
+                            <mxPoint x="1400" y="960"/>
+                            <mxPoint x="410" y="960"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="payment-processor-uses-method" edge="1" parent="1" source="payment-processor-interface" style="html=1;rounded=0;endArrow=open;endSize=10;" target="zZMWjMKffSraeE7zJoIM-177" value="method">
+                    <mxGeometry relative="1" x="-0.6441" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="410" y="2690"/>
+                            <mxPoint x="1290" y="2690"/>
+                            <mxPoint x="1290" y="2511"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="simulated-processor-realization" edge="1" parent="1" source="simulated-payment-base" style="html=1;rounded=0;dashed=1;endArrow=block;endFill=0;endSize=14;" target="payment-processor-interface" value="implements">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="processor-maya-inheritance" edge="1" parent="1" source="processor-maya" style="html=1;rounded=0;endArrow=block;endFill=1;endSize=14;" value="">
+                    <mxGeometry relative="1" x="0.0494" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="370" y="2620"/>
+                            <mxPoint x="710" y="2620"/>
+                        </Array>
+                        <mxPoint x="710" y="2540" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="processor-paypal-inheritance" edge="1" parent="1" source="processor-paypal" style="html=1;rounded=0;endArrow=block;endFill=1;endSize=14;" value="">
+                    <mxGeometry relative="1" x="-0.1755" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="620" y="2660"/>
+                            <mxPoint x="760" y="2660"/>
+                        </Array>
+                        <mxPoint x="760" y="2540" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="processor-gcash-inheritance" edge="1" parent="1" source="processor-gcash" style="html=1;rounded=0;endArrow=block;endFill=1;endSize=14;" value="">
+                    <mxGeometry relative="1" x="0.0009" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="870" y="2660"/>
+                            <mxPoint x="810" y="2660"/>
+                        </Array>
+                        <mxPoint x="810" y="2540" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="processor-gomo-inheritance" edge="1" parent="1" source="processor-gomo" style="html=1;rounded=0;endArrow=block;endFill=1;endSize=14;" value="">
+                    <mxGeometry relative="1" x="0.2165" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1120" y="2850"/>
+                            <mxPoint x="910" y="2850"/>
+                            <mxPoint x="910" y="2630"/>
+                            <mxPoint x="850" y="2630"/>
+                        </Array>
+                        <mxPoint x="850" y="2540" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="processor-cash-inheritance" edge="1" parent="1" source="processor-cash" style="html=1;rounded=0;endArrow=block;endFill=1;endSize=14;" value="">
+                    <mxGeometry relative="1" x="0.2203" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1370" y="2720"/>
+                            <mxPoint x="1080" y="2720"/>
+                            <mxPoint x="1080" y="2610"/>
+                            <mxPoint x="900" y="2610"/>
+                        </Array>
+                        <mxPoint x="900" y="2540" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="processor-wallet-inheritance" edge="1" parent="1" source="processor-other-wallet" style="html=1;rounded=0;endArrow=block;endFill=1;endSize=14;" value="">
+                    <mxGeometry relative="1" x="0.208" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1620" y="2710"/>
+                            <mxPoint x="1230" y="2710"/>
+                            <mxPoint x="1230" y="2590"/>
+                            <mxPoint x="950" y="2590"/>
+                        </Array>
+                        <mxPoint x="950" y="2540" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-189" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;Reservation&lt;/b&gt;" vertex="1">
                     <mxGeometry height="470" width="591" x="2845" y="1870" as="geometry"/>
                 </mxCell>
@@ -187,13 +311,13 @@
                 <mxCell id="zZMWjMKffSraeE7zJoIM-193" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ReservationService&lt;/b&gt;" vertex="1">
                     <mxGeometry height="236" width="311" x="2699" y="936" as="geometry"/>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-194" parent="zZMWjMKffSraeE7zJoIM-193" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-reservations: List&amp;lt;Reservation&amp;gt;&lt;br&gt;-parkingLot: ParkingLot&lt;br&gt;-reservationWindow: Duration" vertex="1">
+                <mxCell id="zZMWjMKffSraeE7zJoIM-194" parent="zZMWjMKffSraeE7zJoIM-193" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-reservations: List&amp;lt;Reservation&amp;gt;&lt;br&gt;-parkingLot: ParkingLot&lt;br&gt;-reservationWindow: Duration&lt;br&gt;-reservationPolicy: ReservationPolicy" vertex="1">
                     <mxGeometry height="64" width="311" y="28" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-195" parent="zZMWjMKffSraeE7zJoIM-193" style="line;strokeWidth=1;fillColor=none;strokeColor=#6c8ebf;html=1;" value="" vertex="1">
                     <mxGeometry height="8" width="311" y="92" as="geometry"/>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-196" parent="zZMWjMKffSraeE7zJoIM-193" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="+ReservationService(ParkingLot, Duration)&lt;br&gt;+getReservations(): List&amp;lt;Reservation&amp;gt;&lt;br&gt;+getParkingLot(): ParkingLot&lt;br&gt;+getReservationWindow(): Duration&lt;br&gt;+reserve(Driver, Vehicle): Reservation&lt;br&gt;+cancel(Reservation): void&lt;br&gt;+expireOverdue(): void" vertex="1">
+                <mxCell id="zZMWjMKffSraeE7zJoIM-196" parent="zZMWjMKffSraeE7zJoIM-193" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="+ReservationService(ParkingLot, Duration, ReservationPolicy)&lt;br&gt;+getReservations(): List&amp;lt;Reservation&amp;gt;&lt;br&gt;+getParkingLot(): ParkingLot&lt;br&gt;+getReservationWindow(): Duration&lt;br&gt;+reserve(Driver, Vehicle): Reservation&lt;br&gt;+cancel(Reservation): void&lt;br&gt;+expireOverdue(): void" vertex="1">
                     <mxGeometry height="136" width="311" y="100" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-197" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#ffffff;" value="&amp;lt;&amp;lt;enumeration&amp;gt;&amp;gt;&lt;br&gt;&lt;b&gt;ReservationStatus&lt;/b&gt;" vertex="1">
@@ -341,7 +465,8 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-224" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-139" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;endArrow=open;endSize=10;exitX=0.40107;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.75061;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-165" value="assignedSessions 0..*">
-                    <mxGeometry relative="1" as="geometry">
+                    <mxGeometry relative="1" x="-0.3832" as="geometry">
+                        <mxPoint as="offset"/>
                         <Array as="points">
                             <mxPoint x="2568" y="550"/>
                             <mxPoint x="2611" y="550"/>
@@ -649,10 +774,10 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-262" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-161" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;dashed=1;endArrow=open;endSize=10;exitX=0.20103;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.44557;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-169" value="">
-                    <mxGeometry relative="1" as="geometry">
+                    <mxGeometry relative="1" x="-0.0008" as="geometry">
                         <Array as="points">
-                            <mxPoint x="2250" y="1202"/>
-                            <mxPoint x="1977" y="1202"/>
+                            <mxPoint x="2250" y="1190"/>
+                            <mxPoint x="1979" y="1190"/>
                             <mxPoint x="1977" y="1840"/>
                             <mxPoint x="1956" y="1840"/>
                             <mxPoint x="1956" y="2624"/>
@@ -706,13 +831,26 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-268" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-215" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;dashed=1;endArrow=open;endSize=10;exitX=0.25000;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.77722;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-169" value="">
-                    <mxGeometry relative="1" as="geometry">
+                <mxCell id="zZMWjMKffSraeE7zJoIM-268" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-218" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;dashed=1;endArrow=open;endSize=10;entryX=0.77722;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;exitX=-0.001;exitY=0.821;exitDx=0;exitDy=0;exitPerimeter=0;" target="zZMWjMKffSraeE7zJoIM-169" value="">
+                    <mxGeometry relative="1" x="-0.1542" as="geometry">
                         <Array as="points">
-                            <mxPoint x="2573" y="2642"/>
-                            <mxPoint x="2110" y="2642"/>
+                            <mxPoint x="2450" y="2628.58"/>
+                            <mxPoint x="2450" y="2650"/>
+                            <mxPoint x="2110" y="2650"/>
+                        </Array>
+                        <mxPoint x="2500" y="2630" as="sourcePoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="reservation-service-uses-policy" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-193" style="html=1;rounded=0;endArrow=open;endSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="reservation-policy-interface" value="reservationPolicy">
+                    <mxGeometry relative="1" x="0.0529" y="-2" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="3090" y="1054"/>
                         </Array>
                     </mxGeometry>
+                </mxCell>
+                <mxCell id="default-reservation-policy-realization" edge="1" parent="1" source="default-reservation-policy-methods" style="html=1;rounded=0;dashed=1;endArrow=block;endFill=0;endSize=14;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="reservation-policy-interface" value="implements">
+                    <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
             </root>
         </mxGraphModel>

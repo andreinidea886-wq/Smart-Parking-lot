@@ -19,6 +19,41 @@
       return Math.round(Math.max(0, Number(settings.overtimeMinuteRate) || 0) * Math.max(0, Number(minutes) || 0) * 100) / 100;
     }
   }
+  class PaymentProcessor {
+    process(amount) { throw new Error('PaymentProcessor subtype must process payments.'); }
+  }
+  class SimulatedPaymentProcessor extends PaymentProcessor {
+    process(amount) {
+      const checkedAmount = Number(amount);
+      if (!Number.isFinite(checkedAmount) || checkedAmount < 0) throw new Error('Payment amount must be a non-negative number.');
+      return true;
+    }
+  }
+  class MayaPaymentProcessor extends SimulatedPaymentProcessor {}
+  class PayPalPaymentProcessor extends SimulatedPaymentProcessor {}
+  class GCashPaymentProcessor extends SimulatedPaymentProcessor {}
+  class GoMoPaymentProcessor extends SimulatedPaymentProcessor {}
+  class CashPaymentProcessor extends SimulatedPaymentProcessor {}
+  class OtherEWalletPaymentProcessor extends SimulatedPaymentProcessor {}
+  class ReservationPolicy {
+    canReserve(settings) { throw new Error('ReservationPolicy subtype must decide whether reservations are enabled.'); }
+    getExpiresAt(arrivalAt, settings) { throw new Error('ReservationPolicy subtype must calculate reservation expiry.'); }
+    isExpired(reservation, now, settings) { throw new Error('ReservationPolicy subtype must determine expiry.'); }
+  }
+  class DefaultReservationPolicy extends ReservationPolicy {
+    canReserve(settings) { return Boolean(settings.reservationsEnabled); }
+    getExpiresAt(arrivalAt, settings) {
+      const arrivalTime = new Date(arrivalAt).getTime();
+      return arrivalTime + Math.max(0, Number(settings.reservationGraceMinutes ?? 30)) * 60000;
+    }
+    isExpired(reservation, now, settings) {
+      const arrivalAt = new Date(reservation.arrivalAt || reservation.createdAt || now).getTime();
+      const expiry = reservation.expiresAt
+        ? new Date(reservation.expiresAt).getTime()
+        : this.getExpiresAt(arrivalAt, settings);
+      return now > expiry;
+    }
+  }
   class Car extends Vehicle {
     get type() { return 'Car'; }
     get spaceType() { return 'Car'; }
@@ -51,6 +86,20 @@
     return new VehicleClass();
   };
   const feePolicy = new Rate();
+  const paymentProcessors = {
+    'Maya': new MayaPaymentProcessor(),
+    'PayPal': new PayPalPaymentProcessor(),
+    'GCash': new GCashPaymentProcessor(),
+    'GoMo': new GoMoPaymentProcessor(),
+    'Cash': new CashPaymentProcessor(),
+    'Other e-wallet': new OtherEWalletPaymentProcessor()
+  };
+  const processPayment = (method, amount) => {
+    const processor = paymentProcessors[method];
+    if (!processor) throw new Error(`Unsupported payment method: ${method}`);
+    return processor.process(amount);
+  };
+  const reservationPolicy = new DefaultReservationPolicy();
   const makeDefaultSpaces = () => {
   const spaces = [];
   ['1A','1B','1C','1D','1E','1F','1G','1H','2A','2B','2C','2D','2E','2F','2G','2H','3A','3B','3C','3D','3E','3F','3G','3H'].forEach((id,i)=>spaces.push({id,level:levels[Math.floor(i/8)],type:['Car','Motorcycle','SUV / Van','Truck / Bus'][i%4],status:'Available'}));
@@ -80,7 +129,7 @@
   normalizeCurrencyRecords(state);
   const defaultSettings={rates:{car:2.5,motorcycle:1.25,suvVan:3.5,truckBus:4.5},overtimeMinuteRate:0.05,overtimeGraceMinutes:5,maxSessionHours:8,reservationGraceMinutes:30,reservationsEnabled:true,expiryReminders:true};
   const savedRates=state.settings?.rates||{}; state.settings={...defaultSettings,...state.settings,rates:{car:savedRates.car??savedRates.standard??2.5,motorcycle:savedRates.motorcycle??1.25,suvVan:savedRates.suvVan??savedRates.ev??3.5,truckBus:savedRates.truckBus??4.5}};
-  state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&!reservation.expiresAt){let arrivalAt=new Date(reservation.arrivalAt||reservation.createdAt||(reservation.arrival&&reservation.arrival!=='Now'?new Date(new Date().toDateString()+' '+reservation.arrival):Date.now()));if(Number.isNaN(arrivalAt.getTime()))arrivalAt=new Date();reservation.arrivalAt=arrivalAt.toISOString();reservation.expiresAt=new Date(arrivalAt.getTime()+Number(state.settings.reservationGraceMinutes??30)*60000).toISOString();}});
+  state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&!reservation.expiresAt){let arrivalAt=new Date(reservation.arrivalAt||reservation.createdAt||(reservation.arrival&&reservation.arrival!=='Now'?new Date(new Date().toDateString()+' '+reservation.arrival):Date.now()));if(Number.isNaN(arrivalAt.getTime()))arrivalAt=new Date();reservation.arrivalAt=arrivalAt.toISOString();reservation.expiresAt=new Date(reservationPolicy.getExpiresAt(arrivalAt,state.settings)).toISOString();}});
   let levelFilter = 'All';
   let chosenVehicle = $('#vehicleType').value;
   let pendingSpace = null;
@@ -121,7 +170,7 @@
   }
   });
   }
-  function expireReservations(){let changed=false;state.reservations.forEach(reservation=>{const arrivalAt=new Date(reservation.arrivalAt||reservation.createdAt||Date.now()).getTime(),expiresAt=arrivalAt+Math.max(0,Number(state.settings.reservationGraceMinutes??30))*60000;if(reservation.status==='Reserved'&&Date.now()>expiresAt){reservation.status='Cancelled';reservation.cancellationReason='No-show after arrival grace period';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.incidents||=[];state.incidents.unshift({id:'INC-'+Date.now()+'-'+reservation.space,type:'Reservation cancelled after no-show',details:`Reservation ${reservation.reference} was automatically cancelled after its arrival grace period expired.`,space:reservation.space,status:'Open',createdAt:new Date().toISOString()});state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong>'s reservation ${reservation.reference} was cancelled after the arrival grace period`,time:'Just now'});changed=true;}});if(changed){save();render();}}
+  function expireReservations(){let changed=false;state.reservations.forEach(reservation=>{if(reservation.status==='Reserved'&&reservationPolicy.isExpired(reservation,Date.now(),state.settings)){reservation.status='Cancelled';reservation.cancellationReason='No-show after arrival grace period';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.incidents||=[];state.incidents.unshift({id:'INC-'+Date.now()+'-'+reservation.space,type:'Reservation cancelled after no-show',details:`Reservation ${reservation.reference} was automatically cancelled after its arrival grace period expired.`,space:reservation.space,status:'Open',createdAt:new Date().toISOString()});state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong>'s reservation ${reservation.reference} was cancelled after the arrival grace period`,time:'Just now'});changed=true;}});if(changed){save();render();}}
   function cancelReservation(reference){const reservation=state.reservations.find(item=>item.reference===reference);if(!reservation||reservation.status!=='Reserved')return;reservation.status='Cancelled';reservation.cancelledAt=new Date().toISOString();const space=state.spaces.find(item=>item.id===reservation.space);if(space?.status==='Reserved')space.status='Available';state.activities.unshift({icon:'cal',text:`<strong>${reservation.driver}</strong> cancelled reservation ${reservation.reference}`,time:'Just now'});save();render();showToast('Reservation cancelled. The space is available again.');}
 
   function renderSpaces() {
@@ -165,7 +214,7 @@
   $('#driverReceiptList').innerHTML=receipts.map(payment=>`<div class="driver-receipt-row"><span>${payment.receipt} - ${payment.method} - ${payment.duration}</span><strong>${payment.amount}</strong></div>`).join('');
   }  function render(){renderSpaces();renderVisit();}
   function openReserve(spaceId){
-  if(!state.settings.reservationsEnabled){showToast('Reservations are currently disabled.');return;}
+  if(!reservationPolicy.canReserve(state.settings)){showToast('Reservations are currently disabled.');return;}
   const space=state.spaces.find(item=>item.id===spaceId);
   if(!space||space.status!=='Available'||!isCompatible(space,chosenVehicle)){showToast('That spot is no longer available. Choose another.');render();return;}
   pendingSpace=space.id;
@@ -191,7 +240,7 @@
   space.status='Reserved';
   const createdAt=Date.now(),arrivalChoice=$('#reservationArrival').value;$('#arrivalTime').value=arrivalChoice;const arrivalAt=createdAt+arrivalOffset(arrivalChoice),selectedDuration=$('#stayDuration').value;
   const durationHours=selectedDuration==='All day'?Math.max(1,Number(state.settings.maxSessionHours)||8):Math.max(1,Number.parseInt(selectedDuration,10)||1),durationLabel=selectedDuration,endAt=arrivalAt+durationHours*3600000;
-  state.reservations.unshift({driver,plate,vehicle:chosenVehicle,space:space.id,arrival:arrivalChoice,duration:durationLabel,endAt:new Date(endAt).toISOString(),status:'Reserved',reference,createdAt:new Date(createdAt).toISOString(),arrivalAt:new Date(arrivalAt).toISOString(),expiresAt:new Date(arrivalAt+Number(state.settings.reservationGraceMinutes)*60000).toISOString()});
+  state.reservations.unshift({driver,plate,vehicle:chosenVehicle,space:space.id,arrival:arrivalChoice,duration:durationLabel,endAt:new Date(endAt).toISOString(),status:'Reserved',reference,createdAt:new Date(createdAt).toISOString(),arrivalAt:new Date(arrivalAt).toISOString(),expiresAt:new Date(reservationPolicy.getExpiresAt(arrivalAt,state.settings)).toISOString()});
   const reservation=state.reservations[0];reservation.paymentStatus='Pending';
   state.driverProfile={name:driver,plate,reference};
   state.activities.unshift({icon:'cal',text:`<strong>${driver}</strong> reserved space ${space.id}`,time:'Just now'});
@@ -217,7 +266,7 @@
   const current=state.reservations.find(item=>item.reference===reservation.reference);
   if(current?.status==='Checked in'){showToast('Parking has already started for this reservation.');return;}
   if(current?.paymentStatus!=='Paid'){showToast('Payment is required before parking can start.');openReservationPayment(current);return;}
-  if(!current||current.status!=='Reserved'||(current.expiresAt&&Date.now()>new Date(current.expiresAt).getTime())){expireReservations();showToast('This reservation has expired or is no longer active.');return;}
+  if(!current||current.status!=='Reserved'||reservationPolicy.isExpired(current,Date.now(),state.settings)){expireReservations();showToast('This reservation has expired or is no longer active.');return;}
   if(current.arrivalAt&&Date.now()<new Date(current.arrivalAt).getTime()){showToast('Your reservation arrival window has not started yet.');return;}
   const space=state.spaces.find(item=>item.id===reservation.space);
   if(!current||current.status!=='Reserved'||!space||space.status!=='Reserved'||!isCompatible(space,current.vehicle)){
@@ -239,7 +288,19 @@
   }
   function openReservationPayment(reservation){paymentReservationReference=reservation.reference;paymentFailed=false;$('#driverPaymentTitle').textContent='Pay before parking';$('#driverPaymentSummary').textContent=`Reservation ${reservation.reference} at space ${reservation.space}  ${reservation.duration} prepaid  amount due ${fmtMoney(prepaidAmountFor(reservation))}. Payment is required before parking starts.`;$('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay and reserve';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');}
   function simulateFailure(){paymentFailed=true;const session=state.sessions.find(item=>item.space===checkoutSpace);if(session&&!session.paymentIncidentId){state.incidents||=[];session.paymentIncidentId='INC-'+Date.now();state.incidents.unshift({id:session.paymentIncidentId,type:'Failed payment',details:`Payment attempt for ${session.driver} was declined. The active session remains open.`,space:session.space,status:'Open',createdAt:new Date().toISOString()});save();}$('#driverPaymentError').textContent=paymentReservationReference?'Payment was declined. Your reservation is held, but parking will not start until payment succeeds. Choose retry to try again.':'Payment was declined. Your session remains active and your space stays occupied. Choose retry to try again.';$('#driverPaymentError').hidden=false;$('#completeDriverPayment').textContent='Retry payment';}
+  function paymentAmountDue(){
+  if(paymentReservationReference){const reservation=state.reservations.find(item=>item.reference===paymentReservationReference);return reservation?prepaidAmountFor(reservation):0;}
+  const session=state.sessions.find(item=>item.space===checkoutSpace);if(!session)return 0;
+  const amount=feeFor(session);
+  if($('#driverPaymentTitle').textContent==='Pay overtime charge'){
+    const paid=Number(String(state.reservations.find(item=>item.reference===session.reservationReference)?.paidAmount||'0').replace(/[^\d.-]/g,''));
+    return Math.max(0,amount-paid);
+  }
+  return amount;
+  }
   function completePayment(){
+  const method=$('#driverPaymentMethod').value;
+  if(!processPayment(method,paymentAmountDue())){simulateFailure();return;}
   if(paymentFailed){paymentFailed=false;$('#driverPaymentError').textContent='Retry successful. Your payment has been recorded.';$('#driverPaymentError').hidden=false;setTimeout(()=>paymentReservationReference?finishReservationPayment():finishCheckout(),550);return;}
   paymentReservationReference?finishReservationPayment():finishCheckout();
   }

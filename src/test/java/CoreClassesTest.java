@@ -209,7 +209,8 @@ public final class CoreClassesTest {
         driver.addVehicle(vehicle);
         ParkingLot lot = new ParkingLot("Main", List.of(
             new ParkingSpace("S-1", "L1", SpaceType.CAR)));
-        ReservationService service = new ReservationService(lot, Duration.ofHours(1));
+        ReservationService service = new ReservationService(lot, Duration.ofHours(1),
+            new DefaultReservationPolicy());
         Reservation reservation = service.reserve(driver, vehicle);
         check(reservation.getStatus() == ReservationStatus.RESERVED,
             "service creates a reserved reservation");
@@ -224,7 +225,7 @@ public final class CoreClassesTest {
             "cancelling releases reserved space");
         expectThrows(IllegalStateException.class, reservation::checkIn);
         expectThrows(IllegalArgumentException.class,
-            () -> new ReservationService(lot, Duration.ZERO));
+            () -> new ReservationService(lot, Duration.ZERO, new DefaultReservationPolicy()));
     }
 
     private static void testRate() {
@@ -254,7 +255,8 @@ public final class CoreClassesTest {
             new ParkingSpace("S-1", "L1", SpaceType.CAR)));
         ParkingService parking = new ParkingService(lot, 24);
         ParkingSession session = parking.startSession(Vehicle.create("XYZ-9", VehicleType.CAR));
-        PaymentService payments = new PaymentService("Demo", new Rate());
+        PaymentService payments = new PaymentService("Demo", new Rate(),
+            List.of(new CashPaymentProcessor()));
         expectThrows(IllegalStateException.class,
             () -> payments.process(session, PaymentMethod.CASH));
         parking.endSession(session);

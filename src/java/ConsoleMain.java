@@ -23,7 +23,14 @@ public final class ConsoleMain {
     private static void runParkingFlow(Scanner input) {
         ParkingLot lot = createDemoParkingLot();
         ParkingService parkingService = new ParkingService(lot, 24);
-        PaymentService paymentService = new PaymentService("Console demo", new Rate());
+        PaymentService paymentService = new PaymentService("Console demo", new Rate(), List.of(
+            new MayaPaymentProcessor(),
+            new PayPalPaymentProcessor(),
+            new GCashPaymentProcessor(),
+            new GoMoPaymentProcessor(),
+            new CashPaymentProcessor(),
+            new OtherEWalletPaymentProcessor()
+        ));
 
         System.out.print("Enter vehicle plate: ");
         Vehicle vehicle = Vehicle.create(input.nextLine(), chooseVehicleType(input));
@@ -35,7 +42,11 @@ public final class ConsoleMain {
         System.out.println("Parking session completed.");
 
         Payment payment = paymentService.process(session, choosePaymentMethod(input));
-        System.out.println("Payment complete: " + paymentService.issueReceipt(payment));
+        if (payment.getStatus() == PaymentStatus.PAID) {
+            System.out.println("Payment complete: " + paymentService.issueReceipt(payment));
+        } else {
+            System.out.println("Payment was declined. The completed session can be paid again.");
+        }
     }
 
     private static ParkingLot createDemoParkingLot() {

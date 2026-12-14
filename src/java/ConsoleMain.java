@@ -17,7 +17,12 @@ public final class ConsoleMain {
                 System.out.print("Choose an option: ");
                 String choice = input.nextLine().trim();
                 if (choice.equals("1")) {
-                    runParkingFlow(input, application);
+                    try {
+                        runParkingFlow(input, application);
+                    } catch (IllegalArgumentException | IllegalStateException exception) {
+                        System.out.println("Unable to complete parking flow: " + exception.getMessage());
+                        System.out.println("Returning to the main menu.");
+                    }
                 } else if (choice.equals("2")) {
                     runStaffView(input, application);
                 } else if (choice.equals("0")) {
@@ -164,24 +169,46 @@ public final class ConsoleMain {
         while (true) {
             System.out.print("Enter a number (1-" + numberOfOptions + "): ");
             try {
-                int choice = Integer.parseInt(input.nextLine().trim());
-                if (choice >= 1 && choice <= numberOfOptions) return choice;
-            } catch (NumberFormatException ignored) {
-                // Keep prompting when input is not a menu number.
+                return parseChoice(input.nextLine(), numberOfOptions);
+            } catch (IllegalArgumentException exception) {
+                System.out.println(exception.getMessage());
             }
-            System.out.println("Please enter one of the listed numbers.");
         }
+    }
+
+    private static int parseChoice(String value, int numberOfOptions) {
+        final int choice;
+        try {
+            choice = Integer.parseInt(value.trim());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Menu choice must be a whole number.", exception);
+        }
+        if (choice < 1 || choice > numberOfOptions) {
+            throw new IllegalArgumentException("Choose a number from 1 to " + numberOfOptions + ".");
+        }
+        return choice;
     }
 
     private static BigDecimal readAmount(Scanner input) {
         while (true) {
             try {
-                BigDecimal amount = new BigDecimal(input.nextLine().trim());
-                if (amount.signum() >= 0) return amount;
-            } catch (NumberFormatException ignored) {
-                // Keep prompting when input is not a valid amount.
+                return parseAmount(input.nextLine());
+            } catch (IllegalArgumentException exception) {
+                System.out.print(exception.getMessage() + " Enter a valid non-negative amount: PHP ");
             }
-            System.out.print("Enter a valid non-negative amount: PHP ");
         }
+    }
+
+    private static BigDecimal parseAmount(String value) {
+        final BigDecimal amount;
+        try {
+            amount = new BigDecimal(value.trim());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Cash amount must be a number.", exception);
+        }
+        if (amount.signum() < 0) {
+            throw new IllegalArgumentException("Cash amount cannot be negative.");
+        }
+        return amount;
     }
 }

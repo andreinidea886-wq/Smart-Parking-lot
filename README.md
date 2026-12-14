@@ -25,6 +25,8 @@ java ConsoleMain
 
 Choose **1** and enter details for a driver and vehicle, select a reservation policy, then enter a second driver of the same vehicle type to demonstrate the FIFO queue. The integrated application registers the drivers and vehicles, reserves and checks in a compatible space, handles the waiting request when the first session ends, and processes payment for both completed sessions. Payment methods are simulated; for cash, enter the amount due or try an insufficient amount once to demonstrate retry. A capacity incident is recorded and resolved when the waiting driver receives the released space. Choose **2** to open the staff view and inspect spaces, reservations, sessions, queue requests, payments, and incidents from the same application records. Staff can update a space status, report an incident, or resolve an incident through the application. Fees are PHP 50/hour for cars, PHP 25/hour for motorcycles, PHP 75/hour for SUVs/vans, and PHP 100/hour for trucks/buses, with a one-hour minimum.
 
+Invalid flow actions, such as blank details, duplicate plates, or no compatible available space, show a clear error and return to the main menu. Invalid numeric choices and cash amounts prompt again without terminating the console.
+
 ### Run the website
 
 Open PowerShell in the project folder, enter `src\java`, and compile the Java files:

@@ -53,15 +53,32 @@ public final class ConsoleParkingApplication {
         if (checkedPlate.equalsIgnoreCase(checkedWaitingPlate)) {
             throw new IllegalArgumentException("The waiting vehicle must have a different plate");
         }
-        Driver driver = createDriver(driverName, driverContact, plate, vehicleType);
+        String checkedDriverName = Validation.requireText(driverName, "driverName");
+        String checkedDriverContact = Validation.requireText(driverContact, "driverContact");
+        String checkedWaitingDriverName = Validation.requireText(waitingDriverName, "waitingDriverName");
+        String checkedWaitingDriverContact = Validation.requireText(waitingDriverContact, "waitingDriverContact");
+        VehicleType checkedVehicleType = Validation.requireNonNull(vehicleType, "vehicleType");
+        ReservationPolicy checkedPolicy = Validation.requireNonNull(reservationPolicy, "reservationPolicy");
+        PaymentMethod checkedPaymentMethod = Validation.requireNonNull(paymentMethod, "paymentMethod");
+        if (checkedPaymentMethod == PaymentMethod.CASH) {
+            Validation.requireNonNull(cashTenderInput, "cashTenderInput");
+        }
+        ensurePlateIsAvailable(checkedPlate);
+        ensurePlateIsAvailable(checkedWaitingPlate);
+        if (parkingLot.availableSpaces(checkedVehicleType).isEmpty()) {
+            throw new IllegalStateException("No compatible space is available for " + checkedVehicleType);
+        }
+
+        Driver driver = createDriver(checkedDriverName, checkedDriverContact, checkedPlate, checkedVehicleType);
         Vehicle vehicle = driver.getVehicles().get(0);
-        Driver waitingDriver = createDriver(waitingDriverName, waitingDriverContact, checkedWaitingPlate, vehicleType);
+        Driver waitingDriver = createDriver(checkedWaitingDriverName, checkedWaitingDriverContact,
+            checkedWaitingPlate, checkedVehicleType);
         Vehicle waitingVehicle = waitingDriver.getVehicles().get(0);
         attendant.assistDriver(driver);
         attendant.assistDriver(waitingDriver);
 
         ReservationService reservationService = new ReservationService(
-            parkingLot, Duration.ofHours(2), Validation.requireNonNull(reservationPolicy, "reservationPolicy"));
+            parkingLot, Duration.ofHours(2), checkedPolicy);
         Reservation reservation = reservationService.reserve(driver, vehicle);
         reservations.add(reservation);
         ParkingSession session = attendant.recordReservedEntry(reservation);
@@ -89,8 +106,8 @@ public final class ConsoleParkingApplication {
         administrator.resolveIncident(capacityIncident,
             "A compatible space was released and assigned to the waiting driver through FIFO.");
 
-        Payment primaryPayment = processPayment(session, paymentMethod, cashTenderInput);
-        Payment waitingPayment = processPayment(waitingSession, paymentMethod, cashTenderInput);
+        Payment primaryPayment = processPayment(session, checkedPaymentMethod, cashTenderInput);
+        Payment waitingPayment = processPayment(waitingSession, checkedPaymentMethod, cashTenderInput);
 
         List<String> results = new ArrayList<>();
         results.add("Driver " + driver.getName() + " registered vehicle " + vehicle.getPlate() + ".");
@@ -190,6 +207,15 @@ public final class ConsoleParkingApplication {
         driver.addVehicle(Vehicle.create(plate, type));
         drivers.add(driver);
         return driver;
+    }
+
+    private void ensurePlateIsAvailable(String plate) {
+        boolean duplicatePlate = drivers.stream()
+            .flatMap(driver -> driver.getVehicles().stream())
+            .anyMatch(vehicle -> vehicle.getPlate().equalsIgnoreCase(plate));
+        if (duplicatePlate) {
+            throw new IllegalArgumentException("A vehicle with plate " + plate + " is already registered");
+        }
     }
 
     private Payment processPayment(ParkingSession session, PaymentMethod method,

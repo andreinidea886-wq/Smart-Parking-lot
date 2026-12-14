@@ -46,8 +46,33 @@ public class PaymentService {
     }
 
     public Payment process(ParkingSession session, PaymentMethod method) {
+        if (method == PaymentMethod.CASH) {
+            throw new IllegalArgumentException("Cash payment requires the amount tendered");
+        }
+        return process(session, method, null);
+    }
+
+    public BigDecimal getAmountDue(ParkingSession session) {
+        ParkingSession checkedSession = Validation.requireNonNull(session, "session");
+        if (checkedSession.getStatus() != SessionStatus.COMPLETED || checkedSession.getEndedAt() == null) {
+            throw new IllegalStateException("Close the parking session before payment");
+        }
+        return feePolicy.calculateFee(checkedSession.getVehicle(),
+            Duration.between(checkedSession.getStartedAt(), checkedSession.getEndedAt()));
+    }
+
+    public Payment process(ParkingSession session, PaymentMethod method, BigDecimal cashTendered) {
         ParkingSession checkedSession = Validation.requireNonNull(session, "session");
         PaymentMethod checkedMethod = Validation.requireNonNull(method, "method");
+        if (checkedMethod == PaymentMethod.CASH && cashTendered == null) {
+            throw new IllegalArgumentException("Cash payment requires the amount tendered");
+        }
+        if (checkedMethod != PaymentMethod.CASH && cashTendered != null) {
+            throw new IllegalArgumentException("An amount tendered is only accepted for cash");
+        }
+        if (cashTendered != null && cashTendered.signum() < 0) {
+            throw new IllegalArgumentException("Cash tendered cannot be negative");
+        }
         if (checkedSession.getStatus() != SessionStatus.COMPLETED || checkedSession.getEndedAt() == null) {
             throw new IllegalStateException("Close the parking session before payment");
         }
@@ -58,10 +83,15 @@ public class PaymentService {
         if (processor == null) {
             throw new IllegalArgumentException("No processor is configured for " + checkedMethod);
         }
-        BigDecimal amount = feePolicy.calculateFee(checkedSession.getVehicle(),
-            Duration.between(checkedSession.getStartedAt(), checkedSession.getEndedAt()));
+        BigDecimal amount = getAmountDue(checkedSession);
         Payment payment = new Payment(UUID.randomUUID().toString(), amount, checkedMethod);
-        payment.recordResult(processor.process(amount), Instant.now());
+        boolean successful = checkedMethod == PaymentMethod.CASH
+            ? cashTendered.compareTo(amount) >= 0
+            : processor.process(amount);
+        payment.recordResult(successful, Instant.now());
+        if (successful && checkedMethod == PaymentMethod.CASH) {
+            payment.recordCashTendered(cashTendered);
+        }
         payments.add(payment);
         if (payment.getStatus() == PaymentStatus.PAID) {
             paidSessions.add(checkedSession);

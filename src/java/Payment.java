@@ -10,6 +10,8 @@ public class Payment {
     private final PaymentMethod method;
     private PaymentStatus status;
     private Instant paidAt;
+    private BigDecimal cashTendered;
+    private BigDecimal change;
 
     public Payment(String reference, BigDecimal amount, PaymentMethod method) {
         this.reference = Validation.requireText(reference, "reference");
@@ -26,6 +28,20 @@ public class Payment {
     public PaymentMethod getMethod() { return method; }
     public PaymentStatus getStatus() { return status; }
     public Instant getPaidAt() { return paidAt; }
+    public BigDecimal getCashTendered() { return cashTendered; }
+    public BigDecimal getChange() { return change; }
+
+    public void recordCashTendered(BigDecimal tendered) {
+        if (method != PaymentMethod.CASH || status != PaymentStatus.PAID || cashTendered != null) {
+            throw new IllegalStateException("Cash tender can only be recorded once for a paid cash payment");
+        }
+        BigDecimal checkedTendered = Validation.requireNonNull(tendered, "cashTendered");
+        if (checkedTendered.compareTo(amount) < 0) {
+            throw new IllegalArgumentException("Cash tendered is less than the amount due");
+        }
+        cashTendered = checkedTendered;
+        change = checkedTendered.subtract(amount);
+    }
 
     public void recordResult(boolean successful, Instant time) {
         Instant checkedTime = Validation.requireNotFuture(time, "time");
@@ -37,6 +53,10 @@ public class Payment {
     }
 
     public String receipt() {
-        return "Payment " + reference + " | PHP " + amount + " | " + method + " | " + status;
+        String result = "Payment " + reference + " | PHP " + amount + " | " + method + " | " + status;
+        if (method == PaymentMethod.CASH && cashTendered != null) {
+            result += " | Tendered PHP " + cashTendered + " | Change PHP " + change;
+        }
+        return result;
     }
 }

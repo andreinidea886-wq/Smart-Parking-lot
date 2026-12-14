@@ -1,3 +1,4 @@
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Scanner;
 
@@ -41,7 +42,15 @@ public final class ConsoleMain {
         parkingService.endSession(session);
         System.out.println("Parking session completed.");
 
-        Payment payment = paymentService.process(session, choosePaymentMethod(input));
+        PaymentMethod method = choosePaymentMethod(input);
+        Payment payment;
+        if (method == PaymentMethod.CASH) {
+            System.out.println("Amount due: PHP " + paymentService.getAmountDue(session));
+            System.out.print("Enter cash amount: PHP ");
+            payment = paymentService.process(session, method, readAmount(input));
+        } else {
+            payment = paymentService.process(session, method);
+        }
         if (payment.getStatus() == PaymentStatus.PAID) {
             System.out.println("Payment complete: " + paymentService.issueReceipt(payment));
         } else {
@@ -88,6 +97,18 @@ public final class ConsoleMain {
                 // Ask again when the console input is not a menu number.
             }
             System.out.println("Please enter one of the listed numbers.");
+        }
+    }
+
+    private static BigDecimal readAmount(Scanner input) {
+        while (true) {
+            try {
+                BigDecimal amount = new BigDecimal(input.nextLine().trim());
+                if (amount.signum() >= 0) return amount;
+            } catch (NumberFormatException ignored) {
+                // Ask again when the amount is not a valid number.
+            }
+            System.out.print("Enter a valid non-negative amount: PHP ");
         }
     }
 }

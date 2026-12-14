@@ -151,6 +151,13 @@
   let checkoutSpace = null;
   let paymentReservationReference = null;
   let paymentFailed = false;
+  let cashChange = 0;
+
+  function syncCashTenderField() {
+    const isCash = $('#driverPaymentMethod').value === 'Cash';
+    $('#cashTenderWrap').hidden = !isCash;
+    $('#cashTendered').required = isCash;
+  }
 
   const isCompatible = (space, vehicle) => vehicleFor(vehicle).isCompatible(space);
   const availableCount = () => state.spaces.filter(space => space.status === 'Available').length;
@@ -278,7 +285,7 @@
   }else{$('#myVisit').hidden=true;$('#cancelMyReservation').hidden=true;}
   const receipts=state.payments.filter(payment=>payment.driver===profile.name||payment.plate===profile.plate).slice(0,5);
   $('#driverPaymentHistory').hidden=receipts.length===0;
-  $('#driverReceiptList').innerHTML=receipts.map(payment=>`<div class="driver-receipt-row"><span>${payment.receipt} - ${payment.method} - ${payment.duration}</span><strong>${payment.amount}</strong></div>`).join('');
+  $('#driverReceiptList').innerHTML=receipts.map(payment=>`<div class="driver-receipt-row"><span>${payment.receipt} - ${payment.method} - ${payment.duration}${payment.method==='Cash'&&payment.change?` - Change ${payment.change}`:''}</span><strong>${payment.amount}</strong></div>`).join('');
   }  function render(){renderSpaces();renderVisit();renderQueueStatus();}
   function openReserve(spaceId){
   if(!reservationPolicy.canReserve(state.settings)){showToast('Reservations are currently disabled.');return;}
@@ -351,9 +358,9 @@
   paymentReservationReference=null;$('#driverPaymentTitle').textContent='Review your parking fee';
   $('#driverPaymentSummary').textContent=`${elapsedLabel(elapsedMs(session))} parked  ${session.space}  amount due ${fmtMoney(feeFor(session))}`;
   $('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay now';
-  $('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');
+  cashChange=0;$('#cashTendered').value='';syncCashTenderField();$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');
   }
-  function openReservationPayment(reservation){paymentReservationReference=reservation.reference;paymentFailed=false;$('#driverPaymentTitle').textContent='Pay before parking';$('#driverPaymentSummary').textContent=`Reservation ${reservation.reference} at space ${reservation.space}  ${reservation.duration} prepaid  amount due ${fmtMoney(prepaidAmountFor(reservation))}. Payment is required before parking starts.`;$('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay and reserve';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');}
+  function openReservationPayment(reservation){paymentReservationReference=reservation.reference;paymentFailed=false;cashChange=0;$('#cashTendered').value='';syncCashTenderField();$('#driverPaymentTitle').textContent='Pay before parking';$('#driverPaymentSummary').textContent=`Reservation ${reservation.reference} at space ${reservation.space}  ${reservation.duration} prepaid  amount due ${fmtMoney(prepaidAmountFor(reservation))}. Payment is required before parking starts.`;$('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay and reserve';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');}
   function simulateFailure(){paymentFailed=true;const session=state.sessions.find(item=>item.space===checkoutSpace);if(session&&!session.paymentIncidentId){state.incidents||=[];session.paymentIncidentId='INC-'+Date.now();state.incidents.unshift({id:session.paymentIncidentId,type:'Failed payment',details:`Payment attempt for ${session.driver} was declined. The active session remains open.`,space:session.space,status:'Open',createdAt:new Date().toISOString()});save();}$('#driverPaymentError').textContent=paymentReservationReference?'Payment was declined. Your reservation is held, but parking will not start until payment succeeds. Choose retry to try again.':'Payment was declined. Your session remains active and your space stays occupied. Choose retry to try again.';$('#driverPaymentError').hidden=false;$('#completeDriverPayment').textContent='Retry payment';}
   function paymentAmountDue(){
   if(paymentReservationReference){const reservation=state.reservations.find(item=>item.reference===paymentReservationReference);return reservation?prepaidAmountFor(reservation):0;}
@@ -367,23 +374,31 @@
   }
   function completePayment(){
   const method=$('#driverPaymentMethod').value;
-  if(!processPayment(method,paymentAmountDue())){simulateFailure();return;}
+  const amountDue=paymentAmountDue();
+  cashChange=0;
+  if(method==='Cash'){
+    const tendered=Number($('#cashTendered').value);
+    if($('#cashTendered').value.trim()===''||!Number.isFinite(tendered)||tendered<0){$('#driverPaymentError').textContent='Enter a valid cash amount.';$('#driverPaymentError').hidden=false;return;}
+    if(tendered<amountDue){$('#driverPaymentError').textContent=`Payment declined. You entered ${fmtMoney(tendered)}, but ${fmtMoney(amountDue)} is due. Please enter enough cash.`;$('#driverPaymentError').hidden=false;$('#completeDriverPayment').textContent=paymentReservationReference?'Retry payment':'Retry payment';return;}
+    cashChange=Math.round((tendered-amountDue)*100)/100;
+  }
+  if(!processPayment(method,amountDue)){simulateFailure();return;}
   if(paymentFailed){paymentFailed=false;$('#driverPaymentError').textContent='Retry successful. Your payment has been recorded.';$('#driverPaymentError').hidden=false;setTimeout(()=>paymentReservationReference?finishReservationPayment():finishCheckout(),550);return;}
   paymentReservationReference?finishReservationPayment():finishCheckout();
   }
   function finishReservationPayment(){
   const reservation=state.reservations.find(item=>item.reference===paymentReservationReference);if(!reservation)return;
-  const amount=prepaidAmountFor(reservation),receipt='RCP-'+(20482+state.payments.length),payment={receipt,driver:reservation.driver,space:reservation.space,duration:reservation.duration,method:$('#driverPaymentMethod').value,amount:fmtMoney(amount),status:'Paid',paidAt:new Date().toISOString(),plate:reservation.plate};
+  const amount=prepaidAmountFor(reservation),receipt='RCP-'+(20482+state.payments.length),payment={receipt,driver:reservation.driver,space:reservation.space,duration:reservation.duration,method:$('#driverPaymentMethod').value,amount:fmtMoney(amount),status:'Paid',paidAt:new Date().toISOString(),plate:reservation.plate,...($('#driverPaymentMethod').value==='Cash'?{cashTendered:$('#cashTendered').value,change:fmtMoney(cashChange)}:{})};
   reservation.paymentStatus='Paid';reservation.paidAmount=payment.amount;reservation.paymentReceipt=receipt;state.payments.unshift(payment);state.lastReceipt={...payment};state.activities.unshift({icon:'pay',text:`<strong>${reservation.driver}</strong> prepaid ${payment.amount} for reservation ${reservation.reference}`,time:'Just now'});
   save();paymentReservationReference=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');
   $('#ticketRef').textContent=reservation.reference;$('#ticketArrival').textContent=reservation.arrival;$('#ticketVehicle').textContent=reservation.vehicle;$('#reserveDetails').hidden=true;$('#ticketArea').hidden=false;
   $('#reserveKicker').textContent='PAYMENT COMPLETE';$('#reserveTitle').textContent='Your spot is reserved';$('#reserveCopy').textContent=`Payment is complete. Parking will start automatically at ${reservation.arrival}. Your reserved stay is ${reservation.duration}, followed by a ${state.settings.overtimeGraceMinutes}-minute grace period before overtime charges begin.`;
-  $('#doneReserve').textContent='Got it';$('#driverCheckin').hidden=false;$('#reserveModal').classList.add('open');$('#reserveModal').setAttribute('aria-hidden','false');activateDueReservations();render();showToast(`Payment complete. Receipt ${receipt} issued.`);
+  $('#doneReserve').textContent='Got it';$('#driverCheckin').hidden=false;$('#reserveModal').classList.add('open');$('#reserveModal').setAttribute('aria-hidden','false');activateDueReservations();render();showToast(`Payment complete. Receipt ${receipt} issued.${payment.method==='Cash'?` Change: ${fmtMoney(cashChange)}.`:''}`);
   }
-  function endParking(spaceId){const index=state.sessions.findIndex(item=>item.space===spaceId);if(index<0)return;const session=state.sessions[index],reservation=reservationForSession(session),minutes=reservedOvertimeMinutes(reservation),extra=reservation?.endAt?overtimeChargeFor(reservation,minutes):0;if(extra>0){checkoutSpace=spaceId;paymentReservationReference=null;paymentFailed=false;$('#driverPaymentTitle').textContent='Pay overtime charge';$('#driverPaymentSummary').textContent=`You stayed ${minutes} minutes beyond your reserved end time. Overtime is charged at ${fmtMoney(state.settings.overtimeMinuteRate||0)} per minute. Amount due: ${fmtMoney(extra)}.`;$('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay overtime';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');return;}completeSessionExit(session,0);}
+  function endParking(spaceId){const index=state.sessions.findIndex(item=>item.space===spaceId);if(index<0)return;const session=state.sessions[index],reservation=reservationForSession(session),minutes=reservedOvertimeMinutes(reservation),extra=reservation?.endAt?overtimeChargeFor(reservation,minutes):0;if(extra>0){checkoutSpace=spaceId;paymentReservationReference=null;paymentFailed=false;cashChange=0;$('#cashTendered').value='';syncCashTenderField();$('#driverPaymentTitle').textContent='Pay overtime charge';$('#driverPaymentSummary').textContent=`You stayed ${minutes} minutes beyond your reserved end time. Overtime is charged at ${fmtMoney(state.settings.overtimeMinuteRate||0)} per minute. Amount due: ${fmtMoney(extra)}.`;$('#driverPaymentError').hidden=true;$('#completeDriverPayment').textContent='Pay overtime';$('#driverPaymentModal').classList.add('open');$('#driverPaymentModal').setAttribute('aria-hidden','false');return;}completeSessionExit(session,0);}
   function completeSessionExit(session,extra){
   const index=state.sessions.indexOf(session);if(index<0)return;const duration=elapsedLabel(elapsedMs(session));
-  if(extra>0){const receipt='RCP-'+(20482+state.payments.length),payment={receipt,driver:session.driver,plate:session.plate,space:session.space,duration:'Overtime',method:$('#driverPaymentMethod').value,amount:fmtMoney(extra),status:'Paid',paidAt:new Date().toISOString()};state.payments.unshift(payment);state.lastReceipt={...payment};}
+  if(extra>0){const receipt='RCP-'+(20482+state.payments.length),payment={receipt,driver:session.driver,plate:session.plate,space:session.space,duration:'Overtime',method:$('#driverPaymentMethod').value,amount:fmtMoney(extra),status:'Paid',paidAt:new Date().toISOString(),...($('#driverPaymentMethod').value==='Cash'?{cashTendered:$('#cashTendered').value,change:fmtMoney(cashChange)}:{})};state.payments.unshift(payment);state.lastReceipt={...payment};}
   const endedAt=new Date(),reservation=state.reservations.find(item=>item.reference===session.reservationReference),overtimeMinutes=reservedOvertimeMinutes(reservation,endedAt.getTime());
   if(reservation){reservation.status='Completed';reservation.endedAt=endedAt.toISOString();reservation.overtime=overtimeMinutes>0;reservation.overtimeMinutes=overtimeMinutes;reservation.overtimeCharge=fmtMoney(extra);}
   state.sessions.splice(index,1);const space=state.spaces.find(item=>item.id===session.space);if(space)space.status='Available';processWaitingQueue();save();checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');render();showToast(overtimeMinutes>0?'Overtime recorded. Parking ended.':extra>0?'Overtime paid. Parking ended.':'Parking ended.');
@@ -393,14 +408,14 @@
   const index=state.sessions.findIndex(item=>item.space===checkoutSpace);if(index<0)return;
   const session=state.sessions[index],amount=feeFor(session),duration=elapsedLabel(elapsedMs(session));
   const receipt='RCP-'+(20482+state.payments.length);
-  const payment={receipt,driver:session.driver,space:session.space,duration,method:$('#driverPaymentMethod').value,amount:fmtMoney(amount),status:'Paid',paidAt:new Date().toISOString()};
+  const payment={receipt,driver:session.driver,space:session.space,duration,method:$('#driverPaymentMethod').value,amount:fmtMoney(amount),status:'Paid',paidAt:new Date().toISOString(),...($('#driverPaymentMethod').value==='Cash'?{cashTendered:$('#cashTendered').value,change:fmtMoney(cashChange)}:{})};
   state.payments.unshift(payment);state.sessions.splice(index,1);
   if(session.paymentIncidentId){const incident=state.incidents?.find(item=>item.id===session.paymentIncidentId);if(incident){incident.status='Resolved';incident.resolution='Payment succeeded after retry.';incident.resolvedAt=new Date().toISOString();}}
   const space=state.spaces.find(item=>item.id===session.space);if(space)space.status='Available';processWaitingQueue();
   const reservation=state.reservations.find(item=>item.reference===session.reservationReference);if(reservation)reservation.status='Completed';
   state.lastReceipt={...payment,plate:session.plate};
   state.activities.unshift({icon:'pay',text:`<strong>${session.driver}</strong> paid ${payment.amount} via ${payment.method}  ${receipt}`,time:'Just now'});
-  save();checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');render();showToast(`Payment complete. Receipt ${receipt} issued.`);
+  save();checkoutSpace=null;$('#driverPaymentModal').classList.remove('open');$('#driverPaymentModal').setAttribute('aria-hidden','true');render();showToast(`Payment complete. Receipt ${receipt} issued.${payment.method==='Cash'?` Change: ${fmtMoney(cashChange)}.`:''}`);
   }
   function showToast(message){const node=$('#driverToast');node.textContent=message;node.classList.add('show');clearTimeout(window.driverToastTimer);window.driverToastTimer=setTimeout(()=>node.classList.remove('show'),3000);}
   function closeReserve(){pendingSpace=null;$('#reserveModal').classList.remove('open');$('#reserveModal').setAttribute('aria-hidden','true');}
@@ -424,7 +439,7 @@
   $('#refreshAvailability').addEventListener('click',()=>{state={...state,...readState()};state.spaces||=makeDefaultSpaces();state.reservations||=[];state.sessions||=[];state.payments||=[];state.activities||=[];state.waitingQueue||=[];processWaitingQueue();normalizeCurrencyRecords(state);save();render();showToast('Compatible space availability refreshed.');});
   $('#doneReserve').addEventListener('click',()=>pendingSpace?confirmReservation():closeReserve());
   $('#driverCheckin').addEventListener('click',()=>{const reservation=state.reservations.find(item=>item.reference===state.driverProfile?.reference);if(reservation)checkInReservation(reservation);});
-  $('#completeDriverPayment').addEventListener('click',completePayment);$('#simulatePaymentFailure').addEventListener('click',simulateFailure);
+  $('#completeDriverPayment').addEventListener('click',completePayment);$('#simulatePaymentFailure').addEventListener('click',simulateFailure);$('#driverPaymentMethod').addEventListener('change',syncCashTenderField);
   $('#driverPaymentClose').addEventListener('click',closePayment);$('#driverPaymentModal').addEventListener('click',event=>{if(event.target===$('#driverPaymentModal'))closePayment();});
   $('#reserveClose').addEventListener('click',closeReserve);$('#reserveModal').addEventListener('click',event=>{if(event.target===$('#reserveModal'))closeReserve();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeReserve();closePayment();}});

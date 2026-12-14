@@ -1,5 +1,4 @@
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Scanner;
 
 /** Runs one complete parking and payment flow in the console. */
@@ -22,49 +21,23 @@ public final class ConsoleMain {
     }
 
     private static void runParkingFlow(Scanner input) {
-        ParkingLot lot = createDemoParkingLot();
-        ParkingService parkingService = new ParkingService(lot, 24);
-        PaymentService paymentService = new PaymentService("Console demo", new Rate(), List.of(
-            new MayaPaymentProcessor(),
-            new PayPalPaymentProcessor(),
-            new GCashPaymentProcessor(),
-            new GoMoPaymentProcessor(),
-            new CashPaymentProcessor(),
-            new OtherEWalletPaymentProcessor()
-        ));
+        ConsoleParkingApplication application = new ConsoleParkingApplication();
 
         System.out.print("Enter vehicle plate: ");
-        Vehicle vehicle = Vehicle.create(input.nextLine(), chooseVehicleType(input));
+        String plate = input.nextLine();
+        VehicleType vehicleType = chooseVehicleType(input);
 
-        ParkingSession session = parkingService.startSession(vehicle);
+        ParkingSession session = application.parkAndCompleteSession(plate, vehicleType);
         System.out.println("Vehicle parked in space " + session.getSpace().getId() + ".");
-
-        parkingService.endSession(session);
         System.out.println("Parking session completed.");
 
         PaymentMethod method = choosePaymentMethod(input);
-        Payment payment;
-        if (method == PaymentMethod.CASH) {
-            System.out.println("Amount due: PHP " + paymentService.getAmountDue(session));
+        Payment payment = application.processPayment(session, method, amountDue -> {
+            System.out.println("Amount due: PHP " + amountDue);
             System.out.print("Enter cash amount: PHP ");
-            payment = paymentService.process(session, method, readAmount(input));
-        } else {
-            payment = paymentService.process(session, method);
-        }
-        if (payment.getStatus() == PaymentStatus.PAID) {
-            System.out.println("Payment complete: " + paymentService.issueReceipt(payment));
-        } else {
-            System.out.println("Payment was declined. The completed session can be paid again.");
-        }
-    }
-
-    private static ParkingLot createDemoParkingLot() {
-        return new ParkingLot("Console Demo Lot", List.of(
-            new ParkingSpace("C-01", "Level 1", SpaceType.CAR),
-            new ParkingSpace("M-01", "Level 1", SpaceType.MOTORCYCLE),
-            new ParkingSpace("SV-01", "Level 1", SpaceType.SUV_VAN),
-            new ParkingSpace("TB-01", "Level 1", SpaceType.TRUCK_BUS)
-        ));
+            return readAmount(input);
+        });
+        System.out.println(application.describePaymentResult(payment));
     }
 
     private static VehicleType chooseVehicleType(Scanner input) {

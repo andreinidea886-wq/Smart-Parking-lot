@@ -2,7 +2,9 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -13,6 +15,12 @@ public final class ConsoleParkingApplication {
     private final Attendant attendant;
     private final Administrator administrator;
     private final PaymentService paymentService;
+    private final List<Driver> drivers = new ArrayList<>();
+    private final List<Reservation> reservations = new ArrayList<>();
+    private final List<ParkingSession> sessions = new ArrayList<>();
+    private final List<WaitingRequest> waitingRequests = new ArrayList<>();
+    private final Map<String, String> waitingRequestStatuses = new LinkedHashMap<>();
+    private final List<Incident> incidents = new ArrayList<>();
 
     public ConsoleParkingApplication() {
         this.parkingLot = new ParkingLot("Console Demo Lot", List.of(
@@ -55,20 +63,29 @@ public final class ConsoleParkingApplication {
         ReservationService reservationService = new ReservationService(
             parkingLot, Duration.ofHours(2), Validation.requireNonNull(reservationPolicy, "reservationPolicy"));
         Reservation reservation = reservationService.reserve(driver, vehicle);
+        reservations.add(reservation);
         ParkingSession session = attendant.recordReservedEntry(reservation);
+        sessions.add(session);
         WaitingRequest waitingRequest = parkingService.joinWaitingQueue(waitingDriver.getName(), waitingVehicle);
+        waitingRequests.add(waitingRequest);
+        waitingRequestStatuses.put(waitingRequest.getId(), "Waiting");
         Incident capacityIncident = new Incident("INC-" + UUID.randomUUID(), "Capacity reached",
             "No compatible space was available; the second driver joined the FIFO waiting queue.",
             null, Instant.now());
+        incidents.add(capacityIncident);
 
         attendant.recordExit(session);
         reservation.complete();
         if (!waitingRequest.hasOffer()) {
             throw new IllegalStateException("The released compatible space was not offered to the waiting driver");
         }
+        waitingRequestStatuses.put(waitingRequest.getId(), "Offered");
 
         ParkingSession waitingSession = attendant.recordWaitingEntry(waitingRequest.getId());
+        sessions.add(waitingSession);
+        waitingRequestStatuses.put(waitingRequest.getId(), "Claimed");
         attendant.recordExit(waitingSession);
+        waitingRequestStatuses.put(waitingRequest.getId(), "Completed");
         administrator.resolveIncident(capacityIncident,
             "A compatible space was released and assigned to the waiting driver through FIFO.");
 
@@ -88,9 +105,90 @@ public final class ConsoleParkingApplication {
         return results;
     }
 
+    /** Returns a staff snapshot built directly from the application's shared domain objects. */
+    public List<String> getStaffStatusReport() {
+        List<String> report = new ArrayList<>();
+        report.add("Staff status — " + parkingLot.getName());
+        report.add("Capacity: " + parkingLot.getOccupiedCount() + " occupied / " + parkingLot.getCapacity() + " total");
+        report.add("Drivers:");
+        if (drivers.isEmpty()) report.add("  No drivers registered.");
+        for (Driver driver : drivers) {
+            report.add("  " + driver.getName() + " | " + driver.getContact() + " | "
+                + driver.getVehicles().size() + " registered vehicle(s)");
+        }
+        report.add("Parking spaces:");
+        for (ParkingSpace space : parkingLot.getSpaces()) {
+            report.add("  " + space.getId() + " | " + space.getType() + " | " + space.getStatus());
+        }
+        report.add("Reservations:");
+        if (reservations.isEmpty()) report.add("  No reservations recorded.");
+        for (Reservation reservation : reservations) {
+            report.add("  " + reservation.getReference() + " | " + reservation.getPlate() + " | "
+                + reservation.getSpace().getId() + " | " + reservation.getStatus());
+        }
+        report.add("Parking sessions:");
+        if (sessions.isEmpty()) report.add("  No parking sessions recorded.");
+        for (ParkingSession session : sessions) {
+            report.add("  " + session.getVehicle().getPlate() + " | " + session.getSpace().getId()
+                + " | " + session.getStatus());
+        }
+        report.add("FIFO queue:");
+        if (waitingRequests.isEmpty()) report.add("  No queue requests recorded.");
+        for (WaitingRequest request : waitingRequests) {
+            report.add("  " + request.getId() + " | " + request.getDriverName() + " | "
+                + request.getVehicle().getPlate() + " | "
+                + waitingRequestStatuses.getOrDefault(request.getId(), "Waiting"));
+        }
+        report.add("Payments:");
+        if (paymentService.getPayments().isEmpty()) report.add("  No payments recorded.");
+        for (Payment payment : paymentService.getPayments()) {
+            report.add("  " + payment.getReference() + " | PHP " + payment.getAmount() + " | "
+                + payment.getMethod() + " | " + payment.getStatus());
+        }
+        report.add("Incidents:");
+        if (incidents.isEmpty()) report.add("  No incidents recorded.");
+        for (Incident incident : incidents) {
+            report.add("  " + incident.getId() + " | " + incident.getType() + " | " + incident.getStatus());
+        }
+        return report;
+    }
+
+    /** Changes a space through the application and administrator classes. */
+    public void updateSpaceStatus(String spaceId, SpaceStatus status) {
+        String checkedId = Validation.requireText(spaceId, "spaceId");
+        ParkingSpace space = parkingLot.getSpaces().stream()
+            .filter(candidate -> candidate.getId().equalsIgnoreCase(checkedId)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Parking space was not found: " + checkedId));
+        administrator.updateSpace(space, Validation.requireNonNull(status, "status"));
+    }
+
+    /** Resolves an incident through the application and administrator classes. */
+    public void resolveIncident(String incidentId, String resolutionNote) {
+        String checkedId = Validation.requireText(incidentId, "incidentId");
+        Incident incident = incidents.stream().filter(item -> item.getId().equals(checkedId)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Incident was not found: " + checkedId));
+        administrator.resolveIncident(incident, resolutionNote);
+    }
+
+    /** Records a staff-reported incident in the same state shown by the staff view. */
+    public Incident reportIncident(String details, String spaceId) {
+        ParkingSpace space = null;
+        if (spaceId != null && !spaceId.trim().isEmpty()) {
+            String checkedSpaceId = Validation.requireText(spaceId, "spaceId");
+            space = parkingLot.getSpaces().stream()
+                .filter(candidate -> candidate.getId().equalsIgnoreCase(checkedSpaceId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Parking space was not found: " + checkedSpaceId));
+        }
+        Incident incident = new Incident("INC-" + UUID.randomUUID(), "Staff reported issue",
+            details, space, Instant.now());
+        incidents.add(incident);
+        return incident;
+    }
+
     private Driver createDriver(String name, String contact, String plate, VehicleType type) {
         Driver driver = new Driver("DRV-" + UUID.randomUUID(), name, contact);
         driver.addVehicle(Vehicle.create(plate, type));
+        drivers.add(driver);
         return driver;
     }
 

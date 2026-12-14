@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="LCpjbgZTSJAraRw1W_7s" name="Class Diagram">
-        <mxGraphModel dx="215" dy="182" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+        <mxGraphModel dx="1334" dy="1131" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -35,10 +35,10 @@
                     <mxGeometry height="46" width="409" y="28" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-145" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ConsoleMain&lt;/b&gt;" vertex="1">
-                    <mxGeometry height="182" width="395" x="1766" y="338" as="geometry"/>
+                    <mxGeometry height="210" width="395" x="1790" y="270" as="geometry"/>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-146" parent="zZMWjMKffSraeE7zJoIM-145" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-ConsoleMain()&lt;br&gt;+main(String[]): void&lt;br&gt;-runParkingFlow(Scanner): void&lt;br&gt;-chooseVehicleType(Scanner): VehicleType&lt;br&gt;-chooseReservationPolicy(Scanner): ReservationPolicy&lt;br&gt;-choosePaymentMethod(Scanner): PaymentMethod&lt;br&gt;-readChoice(Scanner, int): int&lt;br&gt;-readAmount(Scanner): BigDecimal" vertex="1">
-                    <mxGeometry height="154" width="395" y="28" as="geometry"/>
+                <mxCell id="zZMWjMKffSraeE7zJoIM-146" parent="zZMWjMKffSraeE7zJoIM-145" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-ConsoleMain()&lt;br&gt;+main(String[]): void&lt;br&gt;-runParkingFlow(Scanner, ConsoleParkingApplication): void&lt;br&gt;-runStaffView(Scanner, ConsoleParkingApplication): void&lt;br&gt;-updateSpaceStatus(...): void&lt;br&gt;-reportIncident(...): void&lt;br&gt;-resolveIncident(...): void&lt;br&gt;-chooseVehicleType(Scanner): VehicleType&lt;br&gt;-chooseReservationPolicy(Scanner): ReservationPolicy&lt;br&gt;-choosePaymentMethod(Scanner): PaymentMethod&lt;br&gt;-readChoice(Scanner, int): int&lt;br&gt;-readAmount(Scanner): BigDecimal" vertex="1">
+                    <mxGeometry height="182" width="395" y="28" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-147" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;Driver&lt;/b&gt;" vertex="1">
                     <mxGeometry height="146" width="248" x="2832" y="1416.5" as="geometry"/>
@@ -859,10 +859,10 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="integration-console-app" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ConsoleParkingApplication&lt;/b&gt;" vertex="1">
-                    <mxGeometry height="335" width="470" x="1930" y="555" as="geometry"/>
+                    <mxGeometry height="365" width="470" x="1930" y="555" as="geometry"/>
                 </mxCell>
-                <mxCell id="integration-console-app-body" parent="integration-console-app" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-parkingLot: ParkingLot&lt;br&gt;-parkingService: ParkingService&lt;br&gt;-attendant: Attendant&lt;br&gt;-administrator: Administrator&lt;br&gt;-paymentService: PaymentService&lt;br&gt;+runMainFlow(...): List&amp;lt;String&amp;gt;&lt;br&gt;-createDriver(...): Driver&lt;br&gt;-processPayment(...): Payment&lt;br&gt;-describePaymentResult(...): String" vertex="1">
-                    <mxGeometry height="307" width="470" y="28" as="geometry"/>
+                <mxCell id="integration-console-app-body" parent="integration-console-app" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-parkingLot: ParkingLot&lt;br&gt;-parkingService: ParkingService&lt;br&gt;-attendant: Attendant&lt;br&gt;-administrator: Administrator&lt;br&gt;-paymentService: PaymentService&lt;br&gt;-drivers: List&amp;lt;Driver&amp;gt;&lt;br&gt;-reservations: List&amp;lt;Reservation&amp;gt;&lt;br&gt;-sessions: List&amp;lt;ParkingSession&amp;gt;&lt;br&gt;-waitingRequests: List&amp;lt;WaitingRequest&amp;gt;&lt;br&gt;-waitingRequestStatuses: Map&amp;lt;String, String&amp;gt;&lt;br&gt;-incidents: List&amp;lt;Incident&amp;gt;&lt;br&gt;+runMainFlow(...): List&amp;lt;String&amp;gt;&lt;br&gt;+getStaffStatusReport(): List&amp;lt;String&amp;gt;&lt;br&gt;+updateSpaceStatus(String, SpaceStatus): void&lt;br&gt;+reportIncident(String, String): Incident&lt;br&gt;+resolveIncident(String, String): void&lt;br&gt;-createDriver(...): Driver&lt;br&gt;-processPayment(...): Payment&lt;br&gt;-describePaymentResult(...): String" vertex="1">
+                    <mxGeometry height="337" width="470" y="28" as="geometry"/>
                 </mxCell>
                 <mxCell id="integration-edge-main-app" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-145" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;" target="integration-console-app" value="delegates flow">
                     <mxGeometry relative="1" as="geometry"/>

@@ -7,21 +7,30 @@ public final class ConsoleMain {
     private ConsoleMain() { }
 
     public static void main(String[] args) {
+        ConsoleParkingApplication application = new ConsoleParkingApplication();
         try (Scanner input = new Scanner(System.in)) {
             System.out.println("=== Smart Parking Lot ===");
-            System.out.println("1. Run the integrated park, queue, and pay flow");
-            System.out.println("0. Exit");
-            System.out.print("Choose an option: ");
-
-            if (input.nextLine().trim().equals("1")) {
-                runParkingFlow(input);
-            } else {
-                System.out.println("Goodbye.");
+            while (true) {
+                System.out.println("1. Run the integrated park, queue, and pay flow");
+                System.out.println("2. Open staff view");
+                System.out.println("0. Exit");
+                System.out.print("Choose an option: ");
+                String choice = input.nextLine().trim();
+                if (choice.equals("1")) {
+                    runParkingFlow(input, application);
+                } else if (choice.equals("2")) {
+                    runStaffView(input, application);
+                } else if (choice.equals("0")) {
+                    System.out.println("Goodbye.");
+                    return;
+                } else {
+                    System.out.println("Please choose 1, 2, or 0.");
+                }
             }
         }
     }
 
-    private static void runParkingFlow(Scanner input) {
+    private static void runParkingFlow(Scanner input, ConsoleParkingApplication application) {
         System.out.print("Enter driver name: ");
         String driverName = input.nextLine();
         System.out.print("Enter driver contact: ");
@@ -40,7 +49,6 @@ public final class ConsoleMain {
         String waitingPlate = input.nextLine();
 
         PaymentMethod method = choosePaymentMethod(input);
-        ConsoleParkingApplication application = new ConsoleParkingApplication();
         List<String> results = application.runMainFlow(driverName, driverContact, plate,
             waitingDriverName, waitingDriverContact, waitingPlate, vehicleType, policy, method,
             amountDue -> {
@@ -50,6 +58,72 @@ public final class ConsoleMain {
                 return readAmount(input);
             });
         results.forEach(System.out::println);
+    }
+
+    private static void runStaffView(Scanner input, ConsoleParkingApplication application) {
+        while (true) {
+            System.out.println();
+            application.getStaffStatusReport().forEach(System.out::println);
+            System.out.println("Staff actions:");
+            System.out.println("1. Refresh status");
+            System.out.println("2. Change a space status");
+            System.out.println("3. Resolve an incident");
+            System.out.println("4. Report an incident");
+            System.out.println("0. Return to main menu");
+            System.out.print("Choose an action: ");
+            String choice = input.nextLine().trim();
+            if (choice.equals("0")) return;
+            if (choice.equals("1")) continue;
+            if (choice.equals("2")) {
+                updateSpaceStatus(input, application);
+            } else if (choice.equals("3")) {
+                resolveIncident(input, application);
+            } else if (choice.equals("4")) {
+                reportIncident(input, application);
+            } else {
+                System.out.println("Please choose 1, 2, 3, 4, or 0.");
+            }
+        }
+    }
+
+    private static void updateSpaceStatus(Scanner input, ConsoleParkingApplication application) {
+        System.out.print("Enter the parking space ID: ");
+        String spaceId = input.nextLine();
+        System.out.println("1. Available");
+        System.out.println("2. Out of service");
+        SpaceStatus status = readChoice(input, 2) == 1 ? SpaceStatus.AVAILABLE : SpaceStatus.OUT_OF_SERVICE;
+        try {
+            application.updateSpaceStatus(spaceId, status);
+            System.out.println("Space status updated through the application.");
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            System.out.println("Unable to update space: " + exception.getMessage());
+        }
+    }
+
+    private static void resolveIncident(Scanner input, ConsoleParkingApplication application) {
+        System.out.print("Enter incident ID: ");
+        String incidentId = input.nextLine();
+        System.out.print("Enter resolution note: ");
+        String note = input.nextLine();
+        try {
+            application.resolveIncident(incidentId, note);
+            System.out.println("Incident resolved through the application.");
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            System.out.println("Unable to resolve incident: " + exception.getMessage());
+        }
+    }
+
+    private static void reportIncident(Scanner input, ConsoleParkingApplication application) {
+        System.out.print("Enter incident details: ");
+        String details = input.nextLine();
+        System.out.print("Enter a related space ID, or press Enter for none: ");
+        String spaceId = input.nextLine();
+        try {
+            Incident incident = application.reportIncident(details, spaceId);
+            System.out.println("Incident " + incident.getId() + " recorded through the application.");
+        } catch (IllegalArgumentException exception) {
+            System.out.println("Unable to report incident: " + exception.getMessage());
+        }
     }
 
     private static VehicleType chooseVehicleType(Scanner input) {

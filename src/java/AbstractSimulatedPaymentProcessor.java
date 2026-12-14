@@ -11,11 +11,14 @@ public abstract class AbstractSimulatedPaymentProcessor implements PaymentProces
     @Override public final PaymentMethod getMethod() { return method; }
 
     @Override
-    public boolean process(BigDecimal amount) {
+    public PaymentResult process(BigDecimal amount, BigDecimal tendered) {
         BigDecimal checkedAmount = Validation.requireNonNull(amount, "amount");
         if (checkedAmount.signum() < 0) {
             throw new IllegalArgumentException("amount cannot be negative");
         }
-        return true;
+        if (tendered != null) {
+            throw new IllegalArgumentException("Cash tender is only accepted by the cash processor");
+        }
+        return PaymentResult.approved();
     }
 }

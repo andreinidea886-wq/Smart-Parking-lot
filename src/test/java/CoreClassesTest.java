@@ -204,6 +204,18 @@ public final class CoreClassesTest {
     }
 
     private static void testReservationAndService() {
+        Instant arrival = Instant.parse("2026-01-01T00:00:00Z");
+        Duration twoHours = Duration.ofHours(2);
+        check(new ShortGraceReservationPolicy().calculateExpiry(arrival, twoHours)
+                .equals(arrival.plus(Duration.ofMinutes(15))),
+            "short grace strategy caps the reservation window at fifteen minutes");
+        check(new ExtendedGraceReservationPolicy().calculateExpiry(arrival, twoHours)
+                .equals(arrival.plus(Duration.ofHours(4))),
+            "extended grace strategy doubles the reservation window");
+        check(new OneHourMaximumReservationPolicy().calculateExpiry(arrival, twoHours)
+                .equals(arrival.plus(Duration.ofHours(1))),
+            "one-hour strategy caps the reservation window");
+
         Driver driver = new Driver("D-1", "Ari", "ari@example.test");
         Vehicle vehicle = Vehicle.create("ABC-123", VehicleType.CAR);
         driver.addVehicle(vehicle);
@@ -256,17 +268,30 @@ public final class CoreClassesTest {
         ParkingService parking = new ParkingService(lot, 24);
         ParkingSession session = parking.startSession(Vehicle.create("XYZ-9", VehicleType.CAR));
         PaymentService payments = new PaymentService("Demo", new Rate(),
-            List.of(new CashPaymentProcessor()));
+            List.of(new CashPaymentProcessor(), new GCashPaymentProcessor()));
         expectThrows(IllegalStateException.class,
             () -> payments.process(session, PaymentMethod.CASH, BigDecimal.valueOf(50)));
         parking.endSession(session);
+        Payment declinedPayment = payments.process(session, PaymentMethod.CASH, BigDecimal.valueOf(25));
+        check(declinedPayment.getStatus() == PaymentStatus.FAILED,
+            "cash processor declines a tender below the amount due");
+        expectThrows(IllegalArgumentException.class,
+            () -> payments.process(session, PaymentMethod.CASH));
         Payment completedPayment = payments.process(session, PaymentMethod.CASH, BigDecimal.valueOf(50));
         check(completedPayment.getStatus() == PaymentStatus.PAID,
             "payment service pays for completed session");
+        check(completedPayment.getCashTendered().compareTo(BigDecimal.valueOf(50)) == 0,
+            "cash processor result records the tender");
         expectThrows(IllegalStateException.class,
             () -> payments.process(session, PaymentMethod.CASH, BigDecimal.valueOf(50)));
         check(payments.issueReceipt(completedPayment).contains(completedPayment.getReference()),
             "payment service issues paid receipt");
+
+        ParkingSession walletSession = parking.startSession(Vehicle.create("XYZ-10", VehicleType.CAR));
+        parking.endSession(walletSession);
+        Payment walletPayment = payments.process(walletSession, PaymentMethod.GCASH);
+        check(walletPayment.getStatus() == PaymentStatus.PAID,
+            "the same payment service dispatches to the selected wallet processor");
     }
 
     private static void testEnums() {

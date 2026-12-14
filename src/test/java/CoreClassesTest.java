@@ -258,13 +258,13 @@ public final class CoreClassesTest {
         PaymentService payments = new PaymentService("Demo", new Rate(),
             List.of(new CashPaymentProcessor()));
         expectThrows(IllegalStateException.class,
-            () -> payments.process(session, PaymentMethod.CASH));
+            () -> payments.process(session, PaymentMethod.CASH, BigDecimal.valueOf(50)));
         parking.endSession(session);
-        Payment completedPayment = payments.process(session, PaymentMethod.CASH);
+        Payment completedPayment = payments.process(session, PaymentMethod.CASH, BigDecimal.valueOf(50));
         check(completedPayment.getStatus() == PaymentStatus.PAID,
             "payment service pays for completed session");
         expectThrows(IllegalStateException.class,
-            () -> payments.process(session, PaymentMethod.CASH));
+            () -> payments.process(session, PaymentMethod.CASH, BigDecimal.valueOf(50)));
         check(payments.issueReceipt(completedPayment).contains(completedPayment.getReference()),
             "payment service issues paid receipt");
     }

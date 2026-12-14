@@ -23,7 +23,7 @@ javac *.java
 java ConsoleMain
 ```
 
-Choose **1** to enter a vehicle, select its type and a payment method, and complete one simulated parking session and payment. The console creates a `Car`, `Motorcycle`, `SuvVan`, or `TruckBus` subtype; each subtype supplies its compatible space type and hourly fee through overridden methods. Fees are PHP 50/hour for cars, PHP 25/hour for motorcycles, PHP 75/hour for SUVs/vans, and PHP 100/hour for trucks/buses, with a one-hour minimum.
+Choose **1** and enter details for a driver and vehicle, select a reservation policy, then enter a second driver of the same vehicle type to demonstrate the FIFO queue. The integrated application registers the driver and vehicle, reserves and checks in a compatible space, handles the waiting request when the first session ends, and processes payment for both completed sessions. Payment methods are simulated; for cash, enter the amount due or try an insufficient amount once to demonstrate retry. A capacity incident is recorded and resolved when the waiting driver receives the released space. The console supports the `Car`, `Motorcycle`, `SuvVan`, and `TruckBus` subtypes, interchangeable reservation policies, staff check-in/out, FIFO waiting requests, incident resolution, and payment processors. Fees are PHP 50/hour for cars, PHP 25/hour for motorcycles, PHP 75/hour for SUVs/vans, and PHP 100/hour for trucks/buses, with a one-hour minimum.
 
 ### Run the website
 

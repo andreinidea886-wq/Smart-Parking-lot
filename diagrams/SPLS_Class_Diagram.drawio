@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="LCpjbgZTSJAraRw1W_7s" name="Class Diagram">
-        <mxGraphModel dx="1972" dy="951" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+        <mxGraphModel dx="2184" dy="1131" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -83,7 +83,7 @@
                     <mxGeometry height="136" width="367" y="82" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-161" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ParkingService&lt;/b&gt;" vertex="1">
-                    <mxGeometry height="224" width="388" x="2172" y="948" as="geometry"/>
+                    <mxGeometry height="224" width="388" x="3142" y="450" as="geometry"/>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-162" parent="zZMWjMKffSraeE7zJoIM-161" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-maxSessionHours: int&lt;br&gt;-parkingLot: ParkingLot&lt;br&gt;-waitingQueue: ParkingQueue" vertex="1">
                     <mxGeometry height="64" width="388" y="28" as="geometry"/>
@@ -500,12 +500,14 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-225" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-139" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;endArrow=open;endSize=10;exitX=0.20053;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.66753;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-161" value="parkingService">
+                <mxCell id="zZMWjMKffSraeE7zJoIM-225" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-139" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;endArrow=open;endSize=10;exitX=0.20053;exitY=1.00000;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-162" value="parkingService">
                     <mxGeometry relative="1" x="0.3551" y="9" as="geometry">
                         <mxPoint as="offset"/>
                         <Array as="points">
                             <mxPoint x="2493" y="550"/>
-                            <mxPoint x="2431" y="550"/>
+                            <mxPoint x="2493" y="570"/>
+                            <mxPoint x="2850" y="570"/>
+                            <mxPoint x="2850" y="510"/>
                         </Array>
                     </mxGeometry>
                 </mxCell>
@@ -541,9 +543,12 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-230" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-161" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;endArrow=open;endSize=10;exitX=0.60052;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50136;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-157" value="parkingLot">
-                    <mxGeometry relative="1" as="geometry">
+                    <mxGeometry relative="1" x="0.0894" as="geometry">
                         <Array as="points">
-                            <mxPoint x="2405" y="1328"/>
+                            <mxPoint x="3375" y="750"/>
+                            <mxPoint x="3000" y="750"/>
+                            <mxPoint x="3000" y="910"/>
+                            <mxPoint x="2554" y="910"/>
                             <mxPoint x="2554" y="1328"/>
                             <mxPoint x="2554" y="1768"/>
                             <mxPoint x="2408" y="1768"/>
@@ -741,19 +746,30 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="zZMWjMKffSraeE7zJoIM-261" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-161" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;dashed=1;endArrow=open;endSize=10;exitX=0.39948;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.50122;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-165" value="">
-                    <mxGeometry relative="1" as="geometry">
+                <mxCell id="zZMWjMKffSraeE7zJoIM-261" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-164" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;dashed=1;endArrow=open;endSize=10;exitX=0.381;exitY=1.028;exitDx=0;exitDy=0;entryX=0.50122;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;exitPerimeter=0;" target="zZMWjMKffSraeE7zJoIM-165" value="">
+                    <mxGeometry relative="1" x="-0.0635" as="geometry">
                         <Array as="points">
-                            <mxPoint x="2327" y="1220"/>
-                            <mxPoint x="2213" y="1220"/>
+                            <mxPoint x="3290" y="720"/>
+                            <mxPoint x="2950" y="720"/>
+                            <mxPoint x="2950" y="880"/>
+                            <mxPoint x="2460" y="880"/>
+                            <mxPoint x="2460" y="1220"/>
+                            <mxPoint x="2460" y="1320"/>
+                            <mxPoint x="2213" y="1320"/>
                         </Array>
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-262" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-161" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;dashed=1;endArrow=open;endSize=10;exitX=0.20103;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.44557;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-169" value="">
-                    <mxGeometry relative="1" x="-0.0008" as="geometry">
+                    <mxGeometry relative="1" x="0.1159" as="geometry">
                         <Array as="points">
-                            <mxPoint x="2250" y="1190"/>
-                            <mxPoint x="1979" y="1190"/>
+                            <mxPoint x="3220" y="700"/>
+                            <mxPoint x="2890" y="700"/>
+                            <mxPoint x="2890" y="860"/>
+                            <mxPoint x="2420" y="860"/>
+                            <mxPoint x="2420" y="1150"/>
+                            <mxPoint x="2310" y="1150"/>
+                            <mxPoint x="2310" y="1280"/>
+                            <mxPoint x="1979" y="1280"/>
                             <mxPoint x="1977" y="1840"/>
                             <mxPoint x="1956" y="1840"/>
                             <mxPoint x="1956" y="2624"/>
@@ -762,9 +778,13 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="zZMWjMKffSraeE7zJoIM-263" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-161" style="html=1;rounded=0;jumpStyle=arc;jumpSize=10;dashed=1;endArrow=open;endSize=10;exitX=0.79897;exitY=1.00000;exitDx=0;exitDy=0;entryX=0.37681;entryY=0.00000;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" target="zZMWjMKffSraeE7zJoIM-215" value="">
-                    <mxGeometry relative="1" as="geometry">
+                    <mxGeometry relative="1" x="0.2243" as="geometry">
                         <Array as="points">
-                            <mxPoint x="2482" y="1292"/>
+                            <mxPoint x="3452" y="740"/>
+                            <mxPoint x="3660" y="740"/>
+                            <mxPoint x="3660" y="1130"/>
+                            <mxPoint x="3100" y="1130"/>
+                            <mxPoint x="3100" y="1290"/>
                             <mxPoint x="2621" y="1292"/>
                             <mxPoint x="2621" y="2370"/>
                             <mxPoint x="2608" y="2370"/>
@@ -845,10 +865,13 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="parking-service-queue-edge" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-164" style="html=1;rounded=0;endArrow=open;endSize=10;exitX=0.91;exitY=0.995;exitDx=0;exitDy=0;exitPerimeter=0;" target="parking-queue-class" value="waitingQueue">
-                    <mxGeometry relative="1" x="-0.1068" as="geometry">
+                    <mxGeometry relative="1" x="-0.0043" as="geometry">
                         <mxPoint as="offset"/>
                         <Array as="points">
-                            <mxPoint x="2524.69" y="1360"/>
+                            <mxPoint x="3495.08" y="720"/>
+                            <mxPoint x="3690" y="720"/>
+                            <mxPoint x="3690" y="1160"/>
+                            <mxPoint x="3170" y="1160"/>
                             <mxPoint x="3170" y="1360"/>
                             <mxPoint x="3170" y="1400"/>
                             <mxPoint x="3370" y="1400"/>
@@ -860,10 +883,19 @@
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="integration-console-app" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;collapsible=0;marginBottom=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;ConsoleParkingApplication&lt;/b&gt;" vertex="1">
-                    <mxGeometry height="365" width="470" x="1930" y="555" as="geometry"/>
+                    <mxGeometry height="535" width="470" x="1930" y="555" as="geometry"/>
                 </mxCell>
-                <mxCell id="integration-console-app-body" parent="integration-console-app" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-parkingLot: ParkingLot&lt;br&gt;-parkingService: ParkingService&lt;br&gt;-attendant: Attendant&lt;br&gt;-administrator: Administrator&lt;br&gt;-paymentService: PaymentService&lt;br&gt;-drivers: List&amp;lt;Driver&amp;gt;&lt;br&gt;-reservations: List&amp;lt;Reservation&amp;gt;&lt;br&gt;-sessions: List&amp;lt;ParkingSession&amp;gt;&lt;br&gt;-waitingRequests: List&amp;lt;WaitingRequest&amp;gt;&lt;br&gt;-waitingRequestStatuses: Map&amp;lt;String, String&amp;gt;&lt;br&gt;-incidents: List&amp;lt;Incident&amp;gt;&lt;br&gt;+runMainFlow(...): List&amp;lt;String&amp;gt;&lt;br&gt;+getStaffStatusReport(): List&amp;lt;String&amp;gt;&lt;br&gt;+updateSpaceStatus(String, SpaceStatus): void&lt;br&gt;+reportIncident(String, String): Incident&lt;br&gt;+resolveIncident(String, String): void&lt;br&gt;-createDriver(...): Driver&lt;br&gt;-processPayment(...): Payment&lt;br&gt;-describePaymentResult(...): String" vertex="1">
-                    <mxGeometry height="337" width="470" y="28" as="geometry"/>
+                <mxCell id="integration-console-app-body" parent="integration-console-app" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;overflow=hidden;rotatable=0;html=1;whiteSpace=wrap;" value="-parkingLot: ParkingLot&lt;br&gt;-parkingService: ParkingService&lt;br&gt;-attendant: Attendant&lt;br&gt;-administrator: Administrator&lt;br&gt;-paymentService: PaymentService&lt;br&gt;-dataStore: CsvDataStore&lt;br&gt;-savedEvents: List&amp;lt;List&amp;lt;String&amp;gt;&amp;gt;&lt;br&gt;-replayedIncidentIds: Map&amp;lt;String, String&amp;gt;&lt;br&gt;-replaying: boolean&lt;br&gt;-persistenceMessage: String&lt;br&gt;-drivers: List&amp;lt;Driver&amp;gt;&lt;br&gt;-reservations: List&amp;lt;Reservation&amp;gt;&lt;br&gt;-sessions: List&amp;lt;ParkingSession&amp;gt;&lt;br&gt;-waitingRequests: List&amp;lt;WaitingRequest&amp;gt;&lt;br&gt;-waitingRequestStatuses: Map&amp;lt;String, String&amp;gt;&lt;br&gt;-incidents: List&amp;lt;Incident&amp;gt;&lt;br&gt;+runMainFlow(...): List&amp;lt;String&amp;gt;&lt;br&gt;+getPersistenceMessage(): String&lt;br&gt;+getStaffStatusReport(): List&amp;lt;String&amp;gt;&lt;br&gt;-replayOperation(List&amp;lt;String&amp;gt;): void&lt;br&gt;-replayMainFlow(List&amp;lt;String&amp;gt;): void&lt;br&gt;-recordOperation(List&amp;lt;String&amp;gt;): void&lt;br&gt;+updateSpaceStatus(String, SpaceStatus): void&lt;br&gt;+reportIncident(String, String): Incident&lt;br&gt;+resolveIncident(String, String): void&lt;br&gt;-createDriver(...): Driver&lt;br&gt;-processPayment(...): Payment&lt;br&gt;-describePaymentResult(...): String" vertex="1">
+                    <mxGeometry height="507" width="470" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="integration-csv-store" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;collapsible=0;html=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;" value="&lt;b&gt;CsvDataStore&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="140" width="360" x="1930" y="1110" as="geometry"/>
+                </mxCell>
+                <mxCell id="integration-csv-store-body" parent="integration-csv-store" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=2;html=1;whiteSpace=wrap;" value="-file: Path&lt;br&gt;+load(): List&amp;lt;List&amp;lt;String&amp;gt;&amp;gt;&lt;br&gt;+save(List&amp;lt;List&amp;lt;String&amp;gt;&amp;gt;): void&lt;br&gt;+getFile(): Path&lt;br&gt;-parseRow(String): List&amp;lt;String&amp;gt;" vertex="1">
+                    <mxGeometry height="112" width="360" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="integration-app-csv-store" edge="1" parent="1" source="integration-console-app" style="html=1;rounded=0;endArrow=open;endSize=10;" target="integration-csv-store" value="loads and saves snapshots">
+                    <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
                 <mxCell id="integration-edge-main-app" edge="1" parent="1" source="zZMWjMKffSraeE7zJoIM-145" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endSize=10;labelBackgroundColor=#ffffff;" target="integration-console-app" value="delegates flow">
                     <mxGeometry relative="1" as="geometry"/>

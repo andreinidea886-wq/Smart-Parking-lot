@@ -27,6 +27,8 @@ Choose **1** and enter details for a driver and vehicle, select a reservation po
 
 Invalid flow actions, such as blank details, duplicate plates, or no compatible available space, show a clear error and return to the main menu. Invalid numeric choices and cash amounts prompt again without terminating the console.
 
+The console saves parking-flow and staff-action events to `data/parking-records.csv` after each successful action and replays them at startup to restore drivers, reservations, sessions, payments, queue records, space statuses, and incidents. On a first run, it reports that no saved file exists. If the CSV is damaged, it prints a clear load error and starts with empty application data; the next successful action writes a fresh file.
+
 ### Run the website
 
 Open PowerShell in the project folder, enter `src\java`, and compile the Java files:

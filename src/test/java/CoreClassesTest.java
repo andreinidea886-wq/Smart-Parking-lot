@@ -1,4 +1,7 @@
 import java.math.BigDecimal;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -10,7 +13,9 @@ public final class CoreClassesTest {
 
     private CoreClassesTest() { }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        testCsvDataStore();
+        testApplicationCsvPersistence();
         testValidation();
         testCompatibilityPolicy();
         testVehicle();
@@ -28,6 +33,76 @@ public final class CoreClassesTest {
         System.out.println("Passed " + checks + " checks.");
     }
 
+    private static void testCsvDataStore() throws IOException {
+        Path directory = Files.createTempDirectory("spls-csv-test");
+        Path file = directory.resolve("parking-records.csv");
+        CsvDataStore store = new CsvDataStore(file);
+        try {
+            check(store.load().isEmpty(), "missing CSV file starts with empty saved records");
+            List<String> event = Arrays.asList("REPORT_INCIDENT", "R,1", "Incident: \"gate\"\nneeds repair",
+                "Currency: PHP 50", "", "", "", "", "", "", "");
+            store.save(List.of(event));
+            check(store.load().get(0).equals(event),
+                "CSV event rows round-trip commas, quotes, and newlines");
+
+            Files.write(file, Arrays.asList("damaged,header", "broken row"));
+            try {
+                store.load();
+                throw new AssertionError("Expected a clear error for a damaged CSV header");
+            } catch (IOException exception) {
+                check(exception.getMessage().contains("header"), "damaged CSV reports a clear header error");
+            }
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    private static void testApplicationCsvPersistence() throws IOException {
+        Path directory = Files.createTempDirectory("spls-app-csv-test");
+        Path file = directory.resolve("parking-records.csv");
+        try {
+            ConsoleParkingApplication firstRun = new ConsoleParkingApplication(file);
+            check(firstRun.getPersistenceMessage().contains("No saved CSV records found"),
+                "application explains the missing CSV on a first run");
+            firstRun.runMainFlow("CSV Driver", "csv-driver@example.test", "CSV-100",
+                "CSV Waiting Driver", "csv-waiter@example.test", "CSV-200",
+                VehicleType.CAR, new DefaultReservationPolicy(), PaymentMethod.GCASH, amount -> amount);
+            firstRun.runMainFlow("Cash CSV Driver", "cash-csv-driver@example.test", "CSV-300",
+                "Cash CSV Waiting Driver", "cash-csv-waiter@example.test", "CSV-400",
+                VehicleType.MOTORCYCLE, new ExtendedGraceReservationPolicy(), PaymentMethod.CASH,
+                amount -> amount);
+            firstRun.updateSpaceStatus("M-01", SpaceStatus.OUT_OF_SERVICE);
+            Incident incident = firstRun.reportIncident("Gate needs inspection", "C-01");
+            firstRun.resolveIncident(incident.getId(), "Inspection completed");
+
+            ConsoleParkingApplication nextRun = new ConsoleParkingApplication(file);
+            check(nextRun.getPersistenceMessage().contains("Loaded 5 saved operations"),
+                "application reports the number of CSV operations restored");
+            String report = String.join("\n", nextRun.getStaffStatusReport());
+            check(report.contains("CSV-100") && report.contains("CSV-200"),
+                "application reloads driver vehicles from CSV events");
+            check(report.contains("CSV-100 | C-01 | COMPLETED"),
+                "application reloads reservation and session records from CSV events");
+            check(report.contains("GCASH | PAID"),
+                "application reloads payment records from CSV events");
+            check(report.contains("CASH | PAID"),
+                "application reloads cash payments and recorded tenders from CSV events");
+            check(report.contains("M-01 | MOTORCYCLE | OUT_OF_SERVICE"),
+                "application replays staff space-status changes from CSV events");
+            check(report.contains("Staff reported issue | RESOLVED"),
+                "application reloads and resolves incident records from CSV events");
+
+            Files.write(file, Arrays.asList("damaged,header"));
+            ConsoleParkingApplication damagedFileRun = new ConsoleParkingApplication(file);
+            check(damagedFileRun.getPersistenceMessage().contains("Could not load CSV records")
+                    && String.join("\n", damagedFileRun.getStaffStatusReport()).contains("No drivers registered."),
+                "application handles damaged CSV with a clear message and empty startup data");
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(directory);
+        }
+    }
     private static void testValidation() {
         check("text".equals(Validation.requireText(" text ", "value")), "text is trimmed");
         expectThrows(IllegalArgumentException.class,

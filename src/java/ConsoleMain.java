@@ -10,6 +10,7 @@ public final class ConsoleMain {
         ConsoleParkingApplication application = new ConsoleParkingApplication();
         try (Scanner input = new Scanner(System.in)) {
             System.out.println("=== Smart Parking Lot ===");
+            System.out.println(application.getPersistenceMessage());
             while (true) {
                 System.out.println("1. Run the integrated park, queue, and pay flow");
                 System.out.println("2. Open staff view");

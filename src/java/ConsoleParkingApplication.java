@@ -1,4 +1,5 @@
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Coordinates the integrated console parking, reservation, queue, staff, and payment flow. */
 public final class ConsoleParkingApplication {
@@ -15,6 +17,11 @@ public final class ConsoleParkingApplication {
     private final Attendant attendant;
     private final Administrator administrator;
     private final PaymentService paymentService;
+    private final CsvDataStore dataStore;
+    private final List<List<String>> savedEvents = new ArrayList<>();
+    private final Map<String, String> replayedIncidentIds = new LinkedHashMap<>();
+    private final String persistenceMessage;
+    private boolean replaying;
     private final List<Driver> drivers = new ArrayList<>();
     private final List<Reservation> reservations = new ArrayList<>();
     private final List<ParkingSession> sessions = new ArrayList<>();
@@ -23,6 +30,23 @@ public final class ConsoleParkingApplication {
     private final List<Incident> incidents = new ArrayList<>();
 
     public ConsoleParkingApplication() {
+        this(new CsvDataStore());
+    }
+
+    public ConsoleParkingApplication(java.nio.file.Path csvFile) {
+        this(new CsvDataStore(csvFile));
+    }
+
+    private ConsoleParkingApplication(CsvDataStore dataStore) {
+        this.dataStore = dataStore;
+        List<List<String>> loadedEvents = new ArrayList<>();
+        String loadMessage = "";
+        try {
+            loadedEvents.addAll(dataStore.load());
+        } catch (IOException exception) {
+            loadMessage = "Could not load CSV records from " + dataStore.getFile()
+                + ". Starting with empty application data. " + exception.getMessage();
+        }
         this.parkingLot = new ParkingLot("Console Demo Lot", List.of(
             new ParkingSpace("C-01", "Level 1", SpaceType.CAR),
             new ParkingSpace("M-01", "Level 1", SpaceType.MOTORCYCLE),
@@ -41,7 +65,33 @@ public final class ConsoleParkingApplication {
             new CashPaymentProcessor(),
             new OtherEWalletPaymentProcessor()
         ));
+
+        int replayedCount = 0;
+        int skippedCount = 0;
+        replaying = true;
+        for (List<String> event : loadedEvents) {
+            try {
+                replayOperation(event);
+                replayedCount++;
+            } catch (RuntimeException exception) {
+                skippedCount++;
+                if (loadMessage.isEmpty()) {
+                    loadMessage = "Some saved CSV rows could not be loaded: ";
+                }
+                loadMessage += exception.getMessage() + "; ";
+            }
+        }
+        replaying = false;
+        if (loadMessage.isEmpty()) {
+            loadMessage = replayedCount == 0
+                ? "No saved CSV records found at " + dataStore.getFile() + ". Starting with empty application data."
+                : "Loaded " + replayedCount + " saved operations from " + dataStore.getFile() + ".";
+        }
+        if (skippedCount > 0) loadMessage += " Skipped " + skippedCount + " invalid row(s).";
+        this.persistenceMessage = loadMessage;
     }
+
+    public String getPersistenceMessage() { return persistenceMessage; }
 
     /** Runs a reserved park, FIFO wait, staff checkout, and payment flow. */
     public List<String> runMainFlow(String driverName, String driverContact, String plate,
@@ -68,6 +118,14 @@ public final class ConsoleParkingApplication {
         if (parkingLot.availableSpaces(checkedVehicleType).isEmpty()) {
             throw new IllegalStateException("No compatible space is available for " + checkedVehicleType);
         }
+
+        List<String> cashTenders = new ArrayList<>();
+        Function<BigDecimal, BigDecimal> recordingCashInput = amountDue -> {
+            BigDecimal tendered = Validation.requireNonNull(
+                cashTenderInput.apply(amountDue), "cashTendered");
+            cashTenders.add(tendered.toPlainString());
+            return tendered;
+        };
 
         Driver driver = createDriver(checkedDriverName, checkedDriverContact, checkedPlate, checkedVehicleType);
         Vehicle vehicle = driver.getVehicles().get(0);
@@ -106,8 +164,8 @@ public final class ConsoleParkingApplication {
         administrator.resolveIncident(capacityIncident,
             "A compatible space was released and assigned to the waiting driver through FIFO.");
 
-        Payment primaryPayment = processPayment(session, checkedPaymentMethod, cashTenderInput);
-        Payment waitingPayment = processPayment(waitingSession, checkedPaymentMethod, cashTenderInput);
+        Payment primaryPayment = processPayment(session, checkedPaymentMethod, recordingCashInput);
+        Payment waitingPayment = processPayment(waitingSession, checkedPaymentMethod, recordingCashInput);
 
         List<String> results = new ArrayList<>();
         results.add("Driver " + driver.getName() + " registered vehicle " + vehicle.getPlate() + ".");
@@ -119,11 +177,19 @@ public final class ConsoleParkingApplication {
         results.add("Administrator resolved incident " + capacityIncident.getId() + ".");
         results.add(describePaymentResult(primaryPayment));
         results.add(describePaymentResult(waitingPayment));
+        recordOperation(List.of("RUN", checkedDriverName, checkedDriverContact, checkedPlate,
+            checkedWaitingDriverName, checkedWaitingDriverContact, checkedWaitingPlate,
+            checkedVehicleType.name(), checkedPolicy.getClass().getSimpleName(),
+            checkedPaymentMethod.name(), String.join("~", cashTenders)));
         return results;
     }
 
     /** Returns a staff snapshot built directly from the application's shared domain objects. */
     public List<String> getStaffStatusReport() {
+        return buildCurrentStaffStatusReport();
+    }
+
+    private List<String> buildCurrentStaffStatusReport() {
         List<String> report = new ArrayList<>();
         report.add("Staff status — " + parkingLot.getName());
         report.add("Capacity: " + parkingLot.getOccupiedCount() + " occupied / " + parkingLot.getCapacity() + " total");
@@ -177,6 +243,7 @@ public final class ConsoleParkingApplication {
             .filter(candidate -> candidate.getId().equalsIgnoreCase(checkedId)).findFirst()
             .orElseThrow(() -> new IllegalArgumentException("Parking space was not found: " + checkedId));
         administrator.updateSpace(space, Validation.requireNonNull(status, "status"));
+        recordOperation(List.of("UPDATE_SPACE", space.getId(), status.name()));
     }
 
     /** Resolves an incident through the application and administrator classes. */
@@ -185,6 +252,7 @@ public final class ConsoleParkingApplication {
         Incident incident = incidents.stream().filter(item -> item.getId().equals(checkedId)).findFirst()
             .orElseThrow(() -> new IllegalArgumentException("Incident was not found: " + checkedId));
         administrator.resolveIncident(incident, resolutionNote);
+        recordOperation(List.of("RESOLVE_INCIDENT", incident.getId(), resolutionNote));
     }
 
     /** Records a staff-reported incident in the same state shown by the staff view. */
@@ -199,7 +267,61 @@ public final class ConsoleParkingApplication {
         Incident incident = new Incident("INC-" + UUID.randomUUID(), "Staff reported issue",
             details, space, Instant.now());
         incidents.add(incident);
+        recordOperation(List.of("REPORT_INCIDENT", incident.getId(), details,
+            space == null ? "" : space.getId()));
         return incident;
+    }
+
+    private void recordOperation(List<String> event) {
+        if (replaying) return;
+        savedEvents.add(event);
+        try {
+            dataStore.save(savedEvents);
+        } catch (IOException exception) {
+            savedEvents.remove(savedEvents.size() - 1);
+            throw new IllegalStateException("Could not save parking records to CSV file "
+                + dataStore.getFile() + ": " + exception.getMessage(), exception);
+        }
+    }
+
+    private void replayOperation(List<String> event) {
+        String type = event.get(0);
+        if (type.equals("RUN")) {
+            replayMainFlow(event);
+        } else if (type.equals("UPDATE_SPACE")) {
+            updateSpaceStatus(event.get(1), SpaceStatus.valueOf(event.get(2)));
+        } else if (type.equals("REPORT_INCIDENT")) {
+            Incident incident = reportIncident(event.get(2), event.get(3));
+            replayedIncidentIds.put(event.get(1), incident.getId());
+        } else if (type.equals("RESOLVE_INCIDENT")) {
+            String currentId = replayedIncidentIds.getOrDefault(event.get(1), event.get(1));
+            resolveIncident(currentId, event.get(2));
+        } else {
+            throw new IllegalArgumentException("Unsupported saved event type: " + type);
+        }
+    }
+
+    private void replayMainFlow(List<String> event) {
+        Map<String, Supplier<ReservationPolicy>> policies = Map.of(
+            "DefaultReservationPolicy", DefaultReservationPolicy::new,
+            "ShortGraceReservationPolicy", ShortGraceReservationPolicy::new,
+            "ExtendedGraceReservationPolicy", ExtendedGraceReservationPolicy::new,
+            "OneHourMaximumReservationPolicy", OneHourMaximumReservationPolicy::new
+        );
+        Supplier<ReservationPolicy> policyFactory = policies.get(event.get(8));
+        if (policyFactory == null) {
+            throw new IllegalArgumentException("Unknown saved reservation policy: " + event.get(8));
+        }
+        String tenderText = event.get(10);
+        List<String> tenders = tenderText.isEmpty() ? List.of() : List.of(tenderText.split("~", -1));
+        int[] tenderIndex = {0};
+        runMainFlow(event.get(1), event.get(2), event.get(3), event.get(4), event.get(5), event.get(6),
+            VehicleType.valueOf(event.get(7)), policyFactory.get(), PaymentMethod.valueOf(event.get(9)), amountDue -> {
+                if (tenderIndex[0] >= tenders.size()) {
+                    throw new IllegalStateException("Saved cash tender history is incomplete");
+                }
+                return new BigDecimal(tenders.get(tenderIndex[0]++));
+            });
     }
 
     private Driver createDriver(String name, String contact, String plate, VehicleType type) {

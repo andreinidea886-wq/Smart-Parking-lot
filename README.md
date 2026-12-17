@@ -46,3 +46,15 @@ java ConsoleMain
 ```
 
 Follow the menu prompts to run the parking flow or inspect the staff view. The console stores its demo data in `data/parking-records.csv` relative to the working directory.
+
+## Run the Swing demo
+
+From the project folder, compile and launch the desktop interface:
+
+```powershell
+Set-Location .\src\java
+javac *.java
+java SwingMain
+```
+
+Use the Parking flow tab to run the same integrated flow as the console. The Staff status tab displays a table from the same application records. Validation and payment errors appear in dialogs.
